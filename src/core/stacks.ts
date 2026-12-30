@@ -1,0 +1,61 @@
+import { workingSets, type LoggedSet, type Session } from "./log";
+
+/** Sets by their number of reps: `counts[10]` sets ended at ten. */
+export type Counts = number[];
+/** Longer sets are counted together at the end of the row. */
+export const LONGEST = 20;
+
+export function count(sets: LoggedSet[]): Counts {
+  const counts: Counts = Array.from({ length: LONGEST + 1 }, () => 0);
+  for (const s of sets) {
+    const n = Math.min(LONGEST, s.reps);
+    counts[n] = (counts[n] ?? 0) + 1;
+  }
+  return counts;
+}
+
+/** Every working set of a log, or of one lift. */
+export const allSets = (sessions: Session[], template?: string): LoggedSet[] =>
+  sessions.flatMap((s) => s.lifts.filter((l) => !template || l.template === template).flatMap(workingSets));
+
+/** How far a rep count stands above the counts on both sides of it. One is level ground. */
+export const height = (counts: Counts, reps: number): number =>
+  ((counts[reps] ?? 0) + 1) / (((counts[reps - 1] ?? 0) + (counts[reps + 1] ?? 0)) / 2 + 1);
+
+/**
+ * A stack is a habit when it stands at least three times above its neighbours. In published logs, sets taken to the limit stay below
+ * that at every round number (docs/METHOD.md).
+ */
+export const HABIT = 3;
+const FEWEST = 20;
+/** Below five reps, the plan decides: nobody logs a six when the programme says five heavy ones. */
+const LOWEST = 5;
+
+/** The rep count where sets stop by habit: the tallest stack that stands out. Nothing when the log has none. */
+export function habit(counts: Counts, fewest = FEWEST): number | undefined {
+  let found: number | undefined;
+  for (let n = LOWEST; n < LONGEST; n++)
+    if ((counts[n] ?? 0) >= fewest && height(counts, n) >= HABIT && (counts[n] ?? 0) > (counts[found ?? 0] ?? 0))
+      found = n;
+  return found;
+}
+
+/** Whether the lifter said that the set went to the limit. */
+export const atLimit = (s: LoggedSet): boolean => s.type === "failure" || (s.rpe ?? 0) >= 9.5;
+
+export interface OwnProof {
+  /** Sets the lifter marked as taken to the limit, and the share of them that ended at the habit. */
+  limit: { sets: number; at: number; next: number };
+  others: { sets: number; at: number; next: number };
+}
+/** The lifter's own comparison: what happens at the habit when a set goes to the limit. It needs enough of both kinds. */
+export function ownProof(sets: LoggedSet[], reps: number): OwnProof | undefined {
+  const side = (of: LoggedSet[]) => ({
+    sets: of.length,
+    at: of.filter((s) => s.reps === reps).length,
+    next: of.filter((s) => s.reps === reps + 1).length,
+  });
+  const limit = side(sets.filter(atLimit));
+  const others = side(sets.filter((s) => !atLimit(s)));
+  return limit.sets >= 30 && others.sets >= 30 ? { limit, others } : undefined;
+}

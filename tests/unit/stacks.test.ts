@@ -1,0 +1,65 @@
+import * as fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import published from "../../data/published.json";
+import { allSets, atLimit, count, habit, HABIT, height, LONGEST, ownProof } from "../../src/core/stacks";
+import { day, set, times } from "./make";
+
+describe("the stacks", () => {
+  it("count each working set once, long ones together at the end", () => {
+    const counts = count([set(10), set(10), set(11), set(20), set(35)]);
+    expect([counts[10], counts[11], counts[LONGEST]]).toEqual([2, 1, 2]);
+    fc.assert(
+      fc.property(fc.array(fc.integer({ min: 1, max: 60 })), (reps) => {
+        expect(count(reps.map((r) => set(r))).reduce((a, b) => a + b, 0)).toBe(reps.length);
+      }),
+    );
+  });
+  it("can be made for one lift", () => {
+    const log = [day(1, [set(10), set(10)]), day(2, [set(8)], "press")];
+    expect(allSets(log)).toHaveLength(3);
+    expect(allSets(log, "press").map((s) => s.reps)).toEqual([8]);
+  });
+});
+
+describe("a habit", () => {
+  const log = (entries: Record<number, number>) =>
+    count(Object.entries(entries).flatMap(([reps, n]) => times(n, () => set(Number(reps)))));
+  it("is the tallest stack that stands three times above its neighbours", () => {
+    expect(habit(log({ 9: 20, 10: 200, 11: 10, 12: 90 }))).toBe(10);
+    expect(habit(log({ 7: 5, 8: 60, 9: 5, 12: 150, 13: 2 }))).toBe(12);
+  });
+  it("isn't found in reps that scatter, in a handful of sets, or below five reps", () => {
+    expect(habit(log({ 6: 40, 7: 45, 8: 50, 9: 40, 10: 42, 11: 30 }))).toBeUndefined();
+    expect(habit(log({ 10: 19 }))).toBeUndefined();
+    expect(habit(log({ 10: 20 }))).toBe(10);
+    expect(habit(log({ 3: 300 }))).toBeUndefined();
+    expect(habit(count([]))).toBeUndefined();
+  });
+  it("starts exactly at three times", () => {
+    expect(height(log({ 9: 9, 10: 29, 11: 9 }), 10)).toBe(HABIT);
+    expect(habit(log({ 9: 9, 10: 29, 11: 9 }))).toBe(10);
+    expect(habit(log({ 9: 9, 10: 28, 11: 9 }))).toBeUndefined();
+  });
+  it("is absent from published sets taken to the limit, and plain in the easy ones", () => {
+    expect(habit([0, ...published.limit.counts])).toBeUndefined();
+    expect(habit([0, ...published.easy.counts])).toBe(12);
+    expect(height([0, ...published.easy.counts], 10)).toBeGreaterThan(5 * height([0, ...published.limit.counts], 10));
+  });
+});
+
+describe("the lifter's own proof", () => {
+  it("compares marked sets with the others, when there are enough of both", () => {
+    const limit = [...times(20, () => set(10, 40, { type: "failure" })), ...times(12, () => set(11, 40, { rpe: 10 }))];
+    const others = times(40, () => set(10, 40, { rpe: 8 }));
+    expect(ownProof([...limit, ...others], 10)).toEqual({
+      limit: { sets: 32, at: 20, next: 12 },
+      others: { sets: 40, at: 40, next: 0 },
+    });
+    expect(ownProof([...limit.slice(3), ...others], 10)).toBeUndefined();
+    expect(ownProof([...limit, ...others.slice(11)], 10)).toBeUndefined();
+  });
+  it("takes RPE 9.5 as the limit, and 9 as a rep in reserve", () => {
+    expect([9, 9.5, 10].map((rpe) => atLimit(set(8, 40, { rpe })))).toEqual([false, true, true]);
+    expect(atLimit(set(8))).toBe(false);
+  });
+});

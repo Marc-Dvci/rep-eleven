@@ -1,0 +1,32 @@
+# Lint, types, unit and integration tests with the core's coverage, the build, and the browser tests.
+# A private repository uses no Actions minutes: jobs skip until it is public, unless started by hand. Nothing here writes to the repository.
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  public:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    if: github.event.repository.visibility == 'public' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium-headless-shell
+      - run: npm run test:e2e
+      - name: Coverage on the run page
+        if: always()
+        run: node -e "const t=require('./coverage/coverage-summary.json').total;console.log('### Coverage of the core\n\n| Lines | Branches |\n|---|---|\n| '+t.lines.pct+'% | '+t.branches.pct+'% |')" >> "$GITHUB_STEP_SUMMARY"

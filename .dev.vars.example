@@ -1,0 +1,6 @@
+# Copy to .dev.vars. Without these the app runs on the example log.
+# The OAuth app of https://developers.hevy.com/apps
+HEVY_CLIENT_ID=
+HEVY_CLIENT_SECRET=
+# 32 random bytes: openssl rand -base64 32
+SESSION_KEY=
