@@ -1,0 +1,395 @@
+:root {
+  /* A gym wall, black iron, steel rods, and the orange of the selector pin. Orange marks an open set and nothing else. */
+  --wall: #eceff1;
+  --lit: #f8fafb;
+  --field: #dde2e6;
+  --ink: #14181c;
+  --muted: #505a63;
+  --line: #ccd3d8;
+  --iron: #1d2227;
+  --iron-quiet: #59636c;
+  --rod: #b7c0c7;
+  --floor: #8e989f;
+  --pin: #ff5c00;
+  --pin-ink: #b23f00;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --radius: 0.625rem;
+  --radius-round: 999px;
+  --text-small: 0.9375rem;
+  --text-body: 1.0625rem;
+  --text-heading: clamp(1.5rem, 1.3rem + 0.7vw, 1.875rem);
+  --text-title: clamp(2.125rem, 1.4rem + 2.7vw, 3.375rem);
+  --numbers: "Big Shoulders", "Arial Narrow", sans-serif;
+
+  font-family: "Instrument Sans", system-ui, sans-serif;
+  font-size: 100%;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--wall);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: linear-gradient(var(--lit), var(--wall) 34rem);
+}
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  max-width: 74rem;
+  margin: 0 auto;
+  padding: 0 var(--space-6);
+  font-size: var(--text-body);
+}
+h1,
+h2,
+.name {
+  font-family: var(--numbers);
+  font-weight: 800;
+  line-height: 1.05;
+  margin: 0;
+  text-wrap: balance;
+}
+h1 {
+  font-size: var(--text-title);
+}
+h2 {
+  font-size: var(--text-heading);
+  line-height: 1.12;
+}
+p,
+figure,
+blockquote {
+  margin: 0;
+  text-wrap: pretty;
+}
+a {
+  color: inherit;
+  text-underline-offset: 0.18em;
+}
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.main,
+.soft {
+  display: inline-block;
+  padding: var(--space-2) 1.125rem;
+  border: 0;
+  border-radius: var(--radius-round);
+  font-weight: 600;
+  text-decoration: none;
+}
+.main {
+  background: var(--ink);
+  color: #fff;
+}
+.main:hover {
+  background: #333b43;
+}
+.main:disabled,
+.soft:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.soft {
+  background: var(--field);
+}
+.soft:hover {
+  background: var(--line);
+}
+.start {
+  justify-self: start;
+}
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+}
+.quiet {
+  color: var(--muted);
+}
+
+header,
+footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+header {
+  justify-content: space-between;
+  min-height: 4rem;
+  white-space: nowrap;
+}
+.name {
+  font-size: 1.625rem;
+  text-decoration: none;
+}
+.account {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--muted);
+}
+.account .soft {
+  color: var(--ink);
+}
+footer {
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding: var(--space-8) 0 var(--space-6);
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+
+main {
+  display: grid;
+  gap: var(--space-6);
+}
+.top {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+}
+.lead {
+  max-width: 46rem;
+}
+
+/* The weight stacks */
+.stacks {
+  width: 100%;
+}
+.stacks svg {
+  display: block;
+  overflow: visible;
+}
+.rod {
+  fill: var(--rod);
+}
+.floor {
+  fill: var(--floor);
+}
+.plate {
+  fill: var(--iron-quiet);
+}
+.key .plate,
+.chosen .plate,
+.column:hover .plate {
+  fill: var(--iron);
+}
+.plate.open,
+.column:hover .plate.open {
+  fill: var(--pin);
+}
+.hit {
+  fill: transparent;
+  cursor: pointer;
+}
+.hit:focus-visible {
+  outline: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+/* The outline clears the rods behind a number. */
+.stacks text {
+  paint-order: stroke;
+  stroke: #f0f3f5;
+  stroke-width: 6px;
+  stroke-linejoin: round;
+  font-family: var(--numbers);
+  text-anchor: middle;
+  fill: var(--muted);
+}
+.count {
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+.stacks .reps {
+  font-size: 1.625rem;
+  font-weight: 800;
+}
+.stacks .key text,
+.stacks .chosen text {
+  fill: var(--ink);
+}
+.stacks .open-label {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  fill: var(--pin-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .plates {
+    animation: drop 0.42s cubic-bezier(0.3, 0, 0.6, 1.25) backwards;
+  }
+  @keyframes drop {
+    from {
+      opacity: 0;
+      transform: translateY(-3.5rem);
+    }
+  }
+}
+figcaption {
+  min-height: 3em;
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+.proof {
+  max-width: 46rem;
+}
+
+/* Open sets */
+.sets {
+  display: grid;
+  gap: var(--space-8);
+}
+.sets:has(> :nth-child(2)) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+}
+.answer,
+.next {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--space-3);
+}
+.preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.preview p,
+.preview blockquote {
+  flex: 0 0 100%;
+}
+.preview blockquote {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--lit);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* Every lift */
+.lifts-head,
+.lift-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5rem 9rem 7rem 7rem 1rem;
+  gap: var(--space-4);
+  align-items: center;
+  width: 100%;
+  text-align: left;
+}
+.lifts-head {
+  padding: var(--space-3) 0 var(--space-1);
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+.lift {
+  border-top: 1px solid var(--line);
+}
+.lift:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.lift-row {
+  padding: 0.4375rem 0;
+  border: 0;
+  background: none;
+}
+.lift-row:hover {
+  background: #ffffff;
+}
+.lift-row > span:first-child {
+  font-weight: 600;
+}
+.brief {
+  display: none;
+}
+.lift-row > span:nth-child(3) {
+  font-family: var(--numbers);
+  font-size: 1.375rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.arrow {
+  width: 0.75rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  transition: rotate 0.15s;
+}
+[aria-expanded="true"] .arrow {
+  rotate: 180deg;
+}
+.mini {
+  width: 6.25rem;
+  height: 1.625rem;
+}
+.mini rect {
+  fill: var(--iron);
+}
+.mini .floor {
+  fill: var(--floor);
+}
+.detail {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-4) 0 var(--space-6);
+}
+
+@media (max-width: 52rem) {
+  #root {
+    padding: 0 var(--space-4);
+  }
+  .lifts-head {
+    display: none;
+  }
+  .lift-row {
+    grid-template-columns: minmax(0, 1fr) 6.25rem 1rem;
+    gap: var(--space-1) var(--space-3);
+  }
+  .lift-row > span:first-child {
+    grid-column: 1;
+  }
+  .lift-row > span:not(:first-child, .brief) {
+    display: none;
+  }
+  .lift-row > .brief {
+    display: block;
+    grid-column: 1;
+    grid-row: 2;
+    font-size: var(--text-small);
+    color: var(--muted);
+  }
+  .mini {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+  .arrow {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

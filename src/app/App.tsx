@@ -1,0 +1,218 @@
+import { useMemo, useState } from "react";
+import { stops, toOpen } from "../core/lifts";
+import { answer, waiting } from "../core/open";
+import { allSets, count, habit, LONGEST, ownProof } from "../core/stacks";
+import { Lifts } from "./Lifts";
+import { Answered, Proposal, Waiting } from "./OpenSet";
+import { Stacks } from "./Stacks";
+import { useLog, type Log } from "./useLog";
+import { headline, LINK, meaning, sets } from "./words";
+
+const NOTICES: Record<string, string> = {
+  declined: "Hevy wasn't connected, because access was declined. You can connect at any time.",
+  failed: "Hevy didn't confirm the sign-in. Please try once more.",
+  off: "This copy of Rep Eleven has no Hevy sign-in. The example log works in full.",
+};
+/** What happened on the way back from Hevy, read once and cleared from the address. */
+function signInNotice(): string | undefined {
+  const why = new URLSearchParams(location.search).get("sign-in");
+  if (why) history.replaceState(null, "", location.pathname);
+  return why ? NOTICES[why] : undefined;
+}
+
+export function App() {
+  const { log, leave, readNotes, retry, showExample } = useLog();
+  const [notice] = useState(signInNotice);
+  const [now] = useState(() => Date.now());
+  const [column, setColumn] = useState<number>();
+  const [row, setRow] = useState<string>();
+  const [picked, setPicked] = useState<string>();
+
+  const { sessions, notes, equipment, unit } = log;
+  const all = useMemo(() => allSets(sessions), [sessions]);
+  const counts = useMemo(() => count(all), [all]);
+  const stop = habit(counts);
+  const proof = useMemo(() => (stop ? ownProof(all, stop) : undefined), [all, stop]);
+  const list = useMemo(() => stops(sessions, now), [sessions, now]);
+  const opened = useMemo(
+    () => waiting(notes).map((open) => ({ open, answer: answer(open, sessions) })),
+    [notes, sessions],
+  );
+  const titles = useMemo(
+    () => new Map(sessions.flatMap((s) => s.lifts.map((l) => [l.template, l.title] as const)).reverse()),
+    [sessions],
+  );
+  const busy = new Set(opened.map((o) => o.open.template));
+  const proposal =
+    list.find((s) => s.template === picked && !busy.has(s.template)) ?? toOpen(list, (t) => equipment[t], busy);
+  const reads = log.progress !== undefined;
+  const empty = all.length === 0;
+  const title = (template: string) => titles.get(template) ?? "This exercise";
+
+  return (
+    <>
+      <header>
+        <a className="name" href="/">
+          Rep Eleven
+        </a>
+        <Account log={log} onLeave={() => void leave()} />
+      </header>
+      <main>
+        {log.waiting ? (
+          <p className="quiet">Opening your log…</p>
+        ) : (
+          <>
+            <div className="top">
+              <h1 aria-live="polite">
+                {reads && empty
+                  ? `Reading your history, ${Math.round((log.progress ?? 0) * 100)}%`
+                  : headline(counts, stop)}
+              </h1>
+              {!empty && <p className="lead">{linked(meaning(counts, stop))}</p>}
+            </div>
+            {notice && !log.mine && <p role="alert">{notice}</p>}
+            {empty && !reads && log.mine && !log.failed && (
+              <button className="main start" onClick={showExample}>
+                Open the example log
+              </button>
+            )}
+            {log.failed && (
+              <p role="alert">
+                Hevy stopped answering before the end of your history.{" "}
+                <button className="link" onClick={retry}>
+                  Try again
+                </button>
+              </p>
+            )}
+            {!empty && (
+              <>
+                <figure>
+                  <Stacks
+                    counts={counts}
+                    habit={stop}
+                    chosen={column}
+                    onChoose={setColumn}
+                    opened={opened.flatMap((o) => (o.answer ? [{ reps: o.answer.got, label: "open set" }] : []))}
+                    note={(plate) =>
+                      column === undefined
+                        ? `Every working set you logged, by its number of reps. One plate is ${sets(plate)}. ${reads ? `Still reading, ${Math.round((log.progress ?? 0) * 100)}%.` : "Press a stack to see its lifts."}`
+                        : made(sessions, column, title)
+                    }
+                  />
+                </figure>
+                {proof && stop && (
+                  <p className="proof">
+                    Your own log shows it too. In the {sets(proof.limit.sets)} you marked as taken to the limit,{" "}
+                    {proof.limit.at} ended at {stop} and {proof.limit.next} at {stop + 1}. In the others, it was{" "}
+                    {proof.others.at} and {proof.others.next}.
+                  </p>
+                )}
+                {!reads && (
+                  <div className="sets">
+                    {opened.map((o) =>
+                      o.answer ? (
+                        <Answered
+                          key={o.open.note.id}
+                          open={o.open}
+                          answer={o.answer}
+                          title={title(o.open.template)}
+                          unit={unit}
+                          equipment={equipment[o.open.template]}
+                          connected={log.mine}
+                          onSaved={readNotes}
+                        />
+                      ) : (
+                        <Waiting
+                          key={o.open.note.id}
+                          open={o.open}
+                          title={title(o.open.template)}
+                          onSaved={readNotes}
+                        />
+                      ),
+                    )}
+                    {proposal && (
+                      <Proposal
+                        key={proposal.template}
+                        stop={proposal}
+                        unit={unit}
+                        connected={log.mine}
+                        onSaved={readNotes}
+                      />
+                    )}
+                  </div>
+                )}
+                {list.length > 0 && (
+                  <Lifts
+                    stops={list}
+                    sessions={sessions}
+                    equipment={equipment}
+                    unit={unit}
+                    open={row}
+                    onOpen={setRow}
+                    proposed={proposal?.template}
+                    onPropose={(t) => {
+                      setPicked(t);
+                      document.querySelector(".sets")?.scrollIntoView({ block: "center" });
+                    }}
+                  />
+                )}
+              </>
+            )}
+          </>
+        )}
+      </main>
+      <footer>
+        <a href="/method.html">What the log can say</a>
+        <a href="/privacy.html">Privacy</a>
+        <span>An independent companion for Hevy.</span>
+      </footer>
+    </>
+  );
+}
+
+const linked = (text: string) => {
+  const [before, after] = text.split(LINK);
+  return after === undefined ? (
+    text
+  ) : (
+    <>
+      {before}
+      <a href="/method.html">{LINK}</a>
+      {after}
+    </>
+  );
+};
+
+/** The lifts behind one stack, the most frequent first. */
+function made(sessions: Log["sessions"], reps: number, title: (template: string) => string): string {
+  const by = new Map<string, number>();
+  for (const s of sessions)
+    for (const l of s.lifts) {
+      const n = count(allSets([{ ...s, lifts: [l] }]))[reps] ?? 0;
+      if (n) by.set(l.template, (by.get(l.template) ?? 0) + n);
+    }
+  const top = [...by].sort((a, b) => b[1] - a[1]);
+  const what = reps === LONGEST ? `${reps} reps or more` : `${reps} reps`;
+  if (top.length === 0) return `No set of yours ended at ${what}.`;
+  const shown = top.slice(0, 5).map(([t, n]) => `${title(t)} ${n}`);
+  return `${what}: ${shown.join(", ")}${top.length > 5 ? `, and ${top.length - 5} more` : ""}.`;
+}
+
+function Account({ log, onLeave }: { log: Log; onLeave: () => void }) {
+  return (
+    <div className="account">
+      <span>{log.mine ? log.username : "Example log"}</span>
+      {log.mine ? (
+        <button className="soft" onClick={onLeave}>
+          Disconnect
+        </button>
+      ) : (
+        log.signIn && (
+          <a className="main" href="/auth/login">
+            Connect Hevy
+          </a>
+        )
+      )}
+    </div>
+  );
+}

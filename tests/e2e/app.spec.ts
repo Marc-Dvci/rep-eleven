@@ -1,0 +1,311 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+const SIZES = [
+  { name: "small laptop", width: 1366, height: 650 },
+  { name: "720p", width: 1280, height: 720 },
+  { name: "laptop", width: 1440, height: 900 },
+  { name: "full HD", width: 1920, height: 1080 },
+  { name: "phone", width: 390, height: 844 },
+];
+const DAY = 86_400_000;
+const h1 = (page: Page) => page.getByRole("heading", { level: 1 });
+
+test.describe("the example log", () => {
+  test.beforeEach(({ page }) => page.clock.setFixedTime(new Date("2026-12-30T12:00:00Z")));
+
+  for (const size of SIZES)
+    test(`fits a ${size.name}`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.goto("/");
+      await expect(h1(page)).toHaveText(/^You stopped at 10 on 1,\d{3} sets\. You did 11 on \d+\.$/);
+      await expect(page.locator(".stacks svg").first()).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
+      expect((await page.locator("header").boundingBox())!.height).toBeLessThan(70);
+      const chart = (await page.locator(".stacks svg").first().boundingBox())!;
+      expect(chart.y + chart.height, "the stacks are in the window").toBeLessThan(size.height);
+      const texts = await page.locator(".stacks svg text").evaluateAll((all) =>
+        all.map((t) => {
+          const { left, right, top, bottom } = t.getBoundingClientRect();
+          return { text: t.textContent, left, right, top, bottom };
+        }),
+      );
+      for (const [i, a] of texts.entries()) {
+        expect(a.right, `${a.text} is inside`).toBeLessThanOrEqual(size.width);
+        for (const b of texts.slice(i + 1))
+          expect(
+            a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 5 || b.bottom <= a.top + 5,
+            `${a.text} and ${b.text} stand apart`,
+          ).toBe(true);
+      }
+    });
+
+  test("draws a tower at 10 and almost nothing at 11", async ({ page }) => {
+    await page.goto("/");
+    const plates = (reps: number) =>
+      page
+        .locator(".column", { has: page.getByRole("button", { name: `${reps} reps:` }) })
+        .locator(".plate")
+        .count();
+    expect(await plates(10)).toBeGreaterThan(15);
+    expect(await plates(11)).toBe(1);
+    await expect(page.locator(".plate.open")).toHaveCount(1);
+  });
+
+  test("shows the lifts behind a stack, by mouse and by keyboard", async ({ page }) => {
+    await page.goto("/");
+    const caption = page.locator("figcaption").first();
+    await expect(caption).toContainText("One plate is");
+    await page.getByRole("button", { name: "8 reps:", exact: false }).first().click();
+    await expect(caption).toContainText("8 reps: Squat (Barbell)");
+    await page.getByRole("button", { name: "12 reps:" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(caption).toContainText("12 reps: ");
+    await page.keyboard.press("Enter");
+    await expect(caption).toContainText("One plate is");
+  });
+
+  test("gives the answer of the opened set, and the next one to open", async ({ page }) => {
+    await page.goto("/");
+    const answer = page.locator(".answer");
+    await expect(answer).toContainText("Seated Leg Curl: you always stopped at 10. You had 15.");
+    await expect(answer).toContainText("load 45\u00a0kg");
+    await expect(page.locator(".next")).toContainText("Next time, don't stop at 10 on Leg Extension");
+  });
+
+  test("opens a lift in place, and proposes it instead", async ({ page }) => {
+    await page.goto("/");
+    const row = page.locator(".lift-row", { hasText: "Chest Fly" });
+    await row.click();
+    await expect(row).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator(".detail")).toContainText("never went past 12");
+    await page.getByRole("button", { name: "Open a set on this one instead" }).click();
+    await expect(page.locator(".next")).toContainText("Next time, don't stop at 12 on Chest Fly");
+    await page.locator(".lift-row", { hasText: "Bench Press (Barbell)" }).click();
+    await expect(page.locator(".detail")).toContainText("Open sets are for machines, cables and dumbbells");
+  });
+
+  test("says what happened when Hevy wasn't connected", async ({ page }) => {
+    await page.goto("/?sign-in=declined");
+    await expect(page.getByRole("alert")).toContainText("access was declined");
+    expect(new URL(page.url()).search).toBe("");
+  });
+
+  test("passes the accessibility rules, closed and open, on every page", async ({ page }) => {
+    await page.goto("/");
+    await page.waitForSelector(".stacks svg");
+    await page.waitForTimeout(1200);
+    for (const open of [false, true]) {
+      if (open) await page.locator(".lift-row").first().click();
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations.map((v) => [v.id, v.nodes.map((n) => n.html.slice(0, 90))])).toEqual([]);
+    }
+    for (const path of ["/method.html", "/privacy.html"]) {
+      await page.goto(path);
+      expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([]);
+    }
+  });
+});
+
+test.describe("a connected account", () => {
+  const now = Date.now();
+  const workout = (ago: number, id: string, title: string, reps: number, kg = 40) => ({
+    id: `w${id}${ago}`,
+    title: "Legs",
+    start_time: new Date(now - ago * DAY).toISOString(),
+    exercises: [
+      {
+        title,
+        exercise_template_id: id,
+        sets: Array.from({ length: 3 }, () => ({ type: "normal", weight_kg: kg, reps })),
+      },
+    ],
+  });
+  const log = [
+    ...Array.from({ length: 12 }, (_, i) => workout(3 + 4 * i, "ext", "Leg Extension (Machine)", 10)),
+    ...Array.from({ length: 14 }, (_, i) => workout(3 + 3 * i, "bench", "Bench Press (Barbell)", 8, 60)),
+  ];
+  interface Note {
+    id: string;
+    exercise_template_id: string;
+    content: string;
+    created_at: string;
+  }
+  interface Over {
+    failAfter?: number;
+    empty?: boolean;
+    refuse?: boolean;
+    notes?: Note[];
+    more?: object[];
+    pages?: number;
+  }
+
+  async function connect(page: Page, over: Over = {}) {
+    let connected = true;
+    const notes: Note[] = [...(over.notes ?? [])];
+    const asked: string[] = [];
+    await page.route("**/api/session", (r) =>
+      r.fulfill({
+        json: connected
+          ? { connected, signIn: true, username: "ana", until: now + 3.6e6 }
+          : { connected, signIn: true },
+      }),
+    );
+    await page.route("**/auth/logout", (r) => ((connected = false), r.fulfill({ json: { connected } })));
+    await page.route("**/api/hevy/**", (r) => {
+      const url = new URL(r.request().url());
+      const method = r.request().method();
+      const n = Number(url.searchParams.get("page"));
+      asked.push(`${method} ${url.pathname.split("/hevy/")[1]}`);
+      if (method !== "GET" && over.refuse) return r.fulfill({ status: 400, json: { error: "no" } });
+      if (method === "POST") {
+        const { pinned_note: p } = r.request().postDataJSON() as { pinned_note: Note };
+        notes.push({ ...p, id: "n1", created_at: new Date(now).toISOString() });
+        return r.fulfill({ status: 201, json: {} });
+      }
+      const id = url.pathname.split("/pinned_notes/")[1];
+      if (method === "PUT") {
+        const { pinned_note: p } = r.request().postDataJSON() as { pinned_note: { content: string } };
+        for (const note of notes) if (note.id === id) note.content = p.content;
+        return r.fulfill({ json: {} });
+      }
+      if (method === "DELETE") {
+        notes.splice(
+          notes.findIndex((note) => note.id === id),
+          1,
+        );
+        return r.fulfill({ json: {} });
+      }
+      if (url.pathname.endsWith("/workouts")) {
+        if (over.empty) return r.fulfill({ json: { page: 1, page_count: 0, workouts: [] } });
+        if (over.failAfter && n > over.failAfter) return r.fulfill({ status: 404, json: {} });
+        if (over.pages) {
+          const workouts = Array.from({ length: 10 }, (_, i) => {
+            const k = (n - 1) * 10 + i;
+            return { ...workout(k * 2.34, "ext", "Leg Extension (Machine)", 10), id: `long${k}` };
+          });
+          return r.fulfill({ json: { page: n, page_count: over.pages, workouts } });
+        }
+        const all = [...(over.more ?? []), ...log];
+        const page_count = Math.ceil(all.length / 10);
+        return r.fulfill({ json: { page: n, page_count, workouts: all.slice((n - 1) * 10, n * 10) } });
+      }
+      if (url.pathname.endsWith("/events")) return r.fulfill({ json: { page: 1, page_count: 1, events: [] } });
+      if (url.pathname.endsWith("/user/info")) return r.fulfill({ json: { data: { weight_unit: "kg" } } });
+      if (url.pathname.endsWith("/pinned_notes"))
+        return r.fulfill({ json: { page: 1, page_count: 1, pinned_notes: notes } });
+      return r.fulfill({
+        json: {
+          page: 1,
+          page_count: 1,
+          exercise_templates: [
+            { id: "ext", title: "Leg Extension (Machine)", equipment: "machine" },
+            { id: "bench", title: "Bench Press (Barbell)", equipment: "barbell" },
+          ],
+        },
+      });
+    });
+    await page.goto("/");
+    return { notes, asked };
+  }
+  const OPEN = (ago: number): Note => ({
+    id: "b459cba5-cd6d-463c-abd6-54f8eafcadcb",
+    exercise_template_id: "ext",
+    content: "Open set (Rep Eleven): on your last set, don't stop at 10. Keep going.",
+    created_at: new Date(now - ago * DAY).toISOString(),
+  });
+
+  test("reads the history and proposes the machine, not the barbell", async ({ page }) => {
+    await connect(page);
+    await expect(h1(page)).toHaveText("You stopped at 8 on 42 sets. You never did 9.");
+    await expect(page.locator(".next")).toContainText("don't stop at 10 on Leg Extension");
+    await expect(page.locator(".next")).toContainText("for 12 workouts in a row");
+  });
+
+  test("pins the note only after showing it, then says that it waits", async ({ page }) => {
+    const { notes } = await connect(page);
+    await page.getByRole("button", { name: "Open a set", exact: true }).click();
+    await expect(page.getByRole("blockquote")).toContainText("on your last set, don't stop at 10");
+    expect(notes).toHaveLength(0);
+    await page.getByRole("button", { name: "Pin it in Hevy" }).click();
+    await expect(page.getByRole("heading", { name: "Leg Extension has an open set waiting" })).toBeVisible();
+    expect(notes).toMatchObject([{ exercise_template_id: "ext" }]);
+    await page.getByRole("button", { name: "Take the note off" }).click();
+    await expect(page.locator(".next")).toContainText("don't stop at 10 on Leg Extension");
+    expect(notes).toHaveLength(0);
+  });
+
+  test("gives the answer after the next workout, and turns the note into a weight", async ({ page }) => {
+    const more = [
+      {
+        ...workout(1, "ext", "Leg Extension (Machine)", 10),
+        id: "answer",
+        exercises: [
+          {
+            title: "Leg Extension (Machine)",
+            exercise_template_id: "ext",
+            sets: [10, 10, 16].map((reps) => ({ type: "normal", weight_kg: 40, reps })),
+          },
+        ],
+      },
+    ];
+    const { notes } = await connect(page, { notes: [OPEN(2)], more });
+    await expect(page.locator(".answer")).toContainText("you always stopped at 10. You had 16.");
+    await page.getByRole("button", { name: "Pin 45\u00a0kg in Hevy" }).click();
+    await expect(page.locator(".answer")).toHaveCount(0);
+    expect(notes[0]!.content).toBe("True set (Rep Eleven): 45 kg for 10. You did 16 at 40 kg.");
+  });
+
+  test("changes nothing on the page when Hevy refuses a note", async ({ page }) => {
+    const { notes } = await connect(page, { refuse: true });
+    await page.getByRole("button", { name: "Open a set", exact: true }).click();
+    await page.getByRole("button", { name: "Pin it in Hevy" }).click();
+    await expect(page.getByRole("alert")).toContainText("Hevy didn't save it");
+    expect(notes).toHaveLength(0);
+  });
+
+  test("welcomes an account without workouts, and opens the example", async ({ page }) => {
+    await connect(page, { empty: true });
+    await expect(h1(page)).toContainText("No sets yet");
+    await page.getByRole("button", { name: "Open the example log" }).click();
+    await expect(h1(page)).toContainText("You stopped at 10");
+  });
+
+  test("keeps what it has read when Hevy stops answering, and offers to try again", async ({ page }) => {
+    await connect(page, { failAfter: 1 });
+    await expect(page.getByRole("alert")).toContainText("Hevy stopped answering");
+    await expect(page.locator(".stacks svg").first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  });
+
+  test("reads ten years of training, shows the latest at once, and keeps it for the next visit", async ({ page }) => {
+    const { asked } = await connect(page, { pages: 156 });
+    await expect(page.locator(".stacks svg").first()).toBeVisible({ timeout: 2000 });
+    await expect(h1(page)).toContainText("You stopped at 10 on 4,680 sets", { timeout: 15_000 });
+    await expect(page.locator(".next")).toBeVisible();
+    asked.length = 0;
+    await page.reload();
+    await expect(h1(page)).toContainText("4,680 sets", { timeout: 2000 });
+    await expect.poll(() => asked).toContain("GET workouts/events");
+    expect(asked).not.toContain("GET workouts");
+  });
+
+  test("forgets everything on Disconnect", async ({ page }) => {
+    await connect(page);
+    await expect(page.locator(".next")).toBeVisible();
+    await page.getByRole("button", { name: "Disconnect" }).click();
+    await expect(page.getByText("Example log", { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
+    const kept = await page.evaluate(
+      () =>
+        new Promise((done) => {
+          const r = indexedDB.open("rep-eleven");
+          r.onsuccess = () => {
+            const count = r.result.transaction("kept").objectStore("kept").count();
+            count.onsuccess = () => done(count.result);
+          };
+        }),
+    );
+    expect(kept).toBe(0);
+  });
+});

@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import published from "../../data/published.json";
+import { headline, heldFor, meaning, plain, step, weight } from "../../src/app/words";
+import { count } from "../../src/core/stacks";
+import { set, times } from "./make";
+
+const counts = (tens: number, elevens: number) =>
+  count([...times(tens, () => set(10)), ...times(elevens, () => set(11))]);
+
+describe("the words on the page", () => {
+  it("say where the sets stop, and what comes after", () => {
+    expect(headline(counts(1384, 72), 10)).toBe("You stopped at 10 on 1,384 sets. You did 11 on 72.");
+    expect(headline(counts(30, 0), 10)).toBe("You stopped at 10 on 30 sets. You never did 11.");
+    expect(headline(counts(5, 4), undefined)).toBe("Your sets don't stop at a round number.");
+    expect(headline(count([]), undefined)).toContain("No sets yet");
+  });
+  it("compare them with sets at the limit, as published logs show them", () => {
+    expect(meaning(counts(380, 20), 10)).toContain("two 11s for every five 10s. Yours show one for every 19.");
+    expect(meaning(counts(380, 0), 10)).toContain("Yours show none.");
+    expect(meaning(counts(10, 9), undefined)).toContain("to the limit");
+    expect(meaning(counts(10, 9), 15)).toContain("where the plan says");
+  });
+  it.each([
+    [8, 3 / 2],
+    [10, 5 / 2],
+    [12, 3],
+  ] as const)("round the published figure for %i fairly", (reps, said) => {
+    expect(Math.abs(published.perNext[reps].limit - said)).toBeLessThanOrEqual(0.15);
+  });
+  it("give weights in the lifter's own unit, and the next one on the rack", () => {
+    expect(weight(62.5, "kg")).toBe("62.5\u00a0kg");
+    expect(weight(61.235, "lbs")).toBe("135\u00a0lb");
+    expect([step("kg", "machine"), step("kg", "dumbbell")]).toEqual([2.5, 1]);
+    expect(weight(step("lbs", "dumbbell"), "lbs")).toBe("5\u00a0lb");
+  });
+  it("name a lift and its run the way people do", () => {
+    expect(plain("Leg Extension (Machine)")).toBe("Leg Extension");
+    expect([0, 1, 12].map(heldFor)).toEqual(["went past it last time", "1 workout", "12 workouts"]);
+  });
+});
