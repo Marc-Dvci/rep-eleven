@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import published from "../../data/published.json";
-import { headline, heldFor, meaning, plain, step, weight } from "../../src/app/words";
+import { day, headline, heldFor, meaning, plain, step, weight } from "../../src/app/words";
 import { count } from "../../src/core/stacks";
 import { set, times } from "./make";
 
@@ -32,6 +32,11 @@ describe("the words on the page", () => {
     expect(weight(61.235, "lbs")).toBe("135\u00a0lb");
     expect([step("kg", "machine"), step("kg", "dumbbell")]).toEqual([2.5, 1]);
     expect(weight(step("lbs", "dumbbell"), "lbs")).toBe("5\u00a0lb");
+  });
+  it("give a date its year once it is far away", () => {
+    const now = new Date(2026, 11, 30).getTime();
+    expect(day(new Date(2026, 11, 26).getTime(), now)).toBe("26 December");
+    expect(day(new Date(2025, 10, 2).getTime(), now)).toBe("2 November 2025");
   });
   it("name a lift and its run the way people do", () => {
     expect(plain("Leg Extension (Machine)")).toBe("Leg Extension");

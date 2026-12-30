@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Stop } from "../core/lifts";
-import { nextNote, openNote, trueWeight, type Answer, type Opened } from "../core/open";
+import { nextNote, openNote, trueWeight, type Answer, type Found, type Opened } from "../core/open";
 import { pin, rewrite, unpin } from "../hevy/client";
 import { day, plain, step, weight, workouts, type Unit } from "./words";
 
@@ -94,6 +94,39 @@ export function Waiting({ open, title, onSaved }: WaitingProps) {
       <button className="soft" onClick={() => void remove()}>
         Take the note off
       </button>
+      {failed && <p role="alert">{FAILED}</p>}
+    </section>
+  );
+}
+
+interface PinnedProps {
+  list: Found[];
+  title: (template: string) => string;
+  onSaved: () => Promise<void>;
+}
+/** The weights that earlier open sets gave, as long as their notes are in Hevy. */
+export function Pinned({ list, title, onSaved }: PinnedProps) {
+  const [failed, setFailed] = useState(false);
+  const remove = (id: string) => unpin(id).then(onSaved, () => setFailed(true));
+  return (
+    <section className="pinned" aria-labelledby="pinned-title">
+      <h2 id="pinned-title">What open sets have given</h2>
+      <ul>
+        {list.map((f) => (
+          <li key={f.note.id}>
+            <span>
+              <b>{plain(title(f.template))}</b> gave {f.got} instead of {f.reps} at {f.at}. Hevy now shows{" "}
+              <b>
+                {f.weight} for {f.reps}
+              </b>
+              .
+            </span>
+            <button className="soft" onClick={() => void remove(f.note.id)}>
+              Take the note off
+            </button>
+          </li>
+        ))}
+      </ul>
       {failed && <p role="alert">{FAILED}</p>}
     </section>
   );

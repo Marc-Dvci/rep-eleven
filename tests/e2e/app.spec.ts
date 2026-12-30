@@ -42,6 +42,7 @@ test.describe("the example log", () => {
 
   test("draws a tower at 10 and almost nothing at 11", async ({ page }) => {
     await page.goto("/");
+    await expect(page.locator(".plate.open")).toHaveCount(1);
     const plates = (reps: number) =>
       page
         .locator(".column", { has: page.getByRole("button", { name: `${reps} reps:` }) })
@@ -49,7 +50,6 @@ test.describe("the example log", () => {
         .count();
     expect(await plates(10)).toBeGreaterThan(15);
     expect(await plates(11)).toBe(1);
-    await expect(page.locator(".plate.open")).toHaveCount(1);
   });
 
   test("shows the lifts behind a stack, by mouse and by keyboard", async ({ page }) => {
@@ -253,6 +253,9 @@ test.describe("a connected account", () => {
     await expect(page.locator(".answer")).toContainText("you always stopped at 10. You had 16.");
     await page.getByRole("button", { name: "Pin 45\u00a0kg in Hevy" }).click();
     await expect(page.locator(".answer")).toHaveCount(0);
+    await expect(page.locator(".pinned")).toContainText("Leg Extension gave 16 instead of 10 at 40 kg.");
+    await expect(page.locator(".plate.open")).toHaveCount(1);
+    await expect(page.locator(".next")).toHaveCount(0);
     expect(notes[0]!.content).toBe("True set (Rep Eleven): 45 kg for 10. You did 16 at 40 kg.");
   });
 

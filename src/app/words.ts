@@ -11,7 +11,15 @@ export function weight(kg: number, unit: Unit): string {
 export const step = (unit: Unit, equipment: string | undefined): number =>
   unit === "lbs" ? 5 * KG_PER_LB : equipment === "dumbbell" ? 1 : 2.5;
 
-export const day = (ms: number): string => new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+/** A date as people say it, with its year once that isn't obvious. */
+export function day(ms: number, now = Date.now()): string {
+  const far = now - ms > 300 * 86_400_000;
+  return new Date(ms).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    ...(far ? { year: "numeric" } : {}),
+  });
+}
 
 export const plain = (title: string): string => title.replace(/ \((.*)\)$/, "");
 const many = (n: number, one: string) => `${n.toLocaleString("en-GB")} ${one}${n === 1 ? "" : "s"}`;

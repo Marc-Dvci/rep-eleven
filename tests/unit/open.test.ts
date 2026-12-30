@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { DAY } from "../../src/core/log";
-import { answer, isOurs, nextNote, openNote, trueWeight, waiting, type PinnedNote } from "../../src/core/open";
+import { answer, found, isOurs, nextNote, openNote, trueWeight, waiting, type PinnedNote } from "../../src/core/open";
 import { day, NOW, set } from "./make";
 
 const note = (content: string, ago = 5): PinnedNote => ({
@@ -23,6 +23,18 @@ describe("the note in Hevy", () => {
     expect(nextNote(10, "45\u00a0kg", 15, "40\u00a0kg")).toBe(
       "True set (Rep Eleven): 45 kg for 10. You did 15 at 40 kg.",
     );
+  });
+});
+
+describe("a weight already found", () => {
+  it("is read back from its note, in either unit", () => {
+    const kilos = note(nextNote(10, "45\u00a0kg", 15, "40\u00a0kg"));
+    expect(found([kilos, note(openNote(10)), note("45 kg for 10")])).toMatchObject([
+      { template: "ext", weight: "45 kg", reps: 10, got: 15, at: "40 kg" },
+    ]);
+    const pounds = note(nextNote(8, "27.5\u00a0lb", 12, "22.5\u00a0lb"));
+    expect(found([pounds])).toMatchObject([{ weight: "27.5 lb", at: "22.5 lb" }]);
+    expect(found([note("True set (Rep Eleven): changed by hand")])).toEqual([]);
   });
 });
 

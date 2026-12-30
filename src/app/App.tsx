@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
 import { stops, toOpen } from "../core/lifts";
-import { answer, waiting } from "../core/open";
+import { answer, found, waiting } from "../core/open";
 import { allSets, count, habit, LONGEST, ownProof } from "../core/stacks";
 import { Lifts } from "./Lifts";
-import { Answered, Proposal, Waiting } from "./OpenSet";
+import { Answered, Pinned, Proposal, Waiting } from "./OpenSet";
 import { Stacks } from "./Stacks";
 import { useLog, type Log } from "./useLog";
 import { headline, LINK, meaning, sets } from "./words";
@@ -42,7 +42,8 @@ export function App() {
     () => new Map(sessions.flatMap((s) => s.lifts.map((l) => [l.template, l.title] as const)).reverse()),
     [sessions],
   );
-  const busy = new Set(opened.map((o) => o.open.template));
+  const given = useMemo(() => found(notes), [notes]);
+  const busy = new Set([...opened.map((o) => o.open.template), ...given.map((f) => f.template)]);
   const proposal =
     list.find((s) => s.template === picked && !busy.has(s.template)) ?? toOpen(list, (t) => equipment[t], busy);
   const reads = log.progress !== undefined;
@@ -92,7 +93,10 @@ export function App() {
                     habit={stop}
                     chosen={column}
                     onChoose={setColumn}
-                    opened={opened.flatMap((o) => (o.answer ? [{ reps: o.answer.got, label: "open set" }] : []))}
+                    opened={[
+                      ...opened.flatMap((o) => (o.answer ? [o.answer.got] : [])),
+                      ...given.map((f) => f.got),
+                    ].map((reps) => ({ reps, label: "open set" }))}
                     note={(plate) =>
                       column === undefined
                         ? `Every working set you logged, by its number of reps. One plate is ${sets(plate)}. ${reads ? `Still reading, ${Math.round((log.progress ?? 0) * 100)}%.` : "Press a stack to see its lifts."}`
@@ -141,6 +145,7 @@ export function App() {
                     )}
                   </div>
                 )}
+                {given.length > 0 && !reads && <Pinned list={given} title={title} onSaved={readNotes} />}
                 {list.length > 0 && (
                   <Lifts
                     stops={list}

@@ -36,6 +36,30 @@ export function waiting(notes: PinnedNote[]): Opened[] {
   });
 }
 
+export interface Found {
+  note: PinnedNote;
+  template: string;
+  /** The weight as the note gives it, for this number of reps. */
+  weight: string;
+  reps: number;
+  /** What the open set gave, and at which weight. */
+  got: number;
+  at: string;
+}
+
+/** The weights that open sets have already given, read from their notes. */
+export function found(notes: PinnedNote[]): Found[] {
+  return notes.flatMap((note) => {
+    const m = note.content.startsWith(NEXT)
+      ? /: (.+) for (\d+)\. You did (\d+) at (.+)\.$/.exec(note.content)
+      : undefined;
+    const [, weight, reps, got, at] = m ?? [];
+    return weight && at
+      ? [{ note, template: note.exercise_template_id, weight, reps: Number(reps), got: Number(got), at }]
+      : [];
+  });
+}
+
 export interface Answer {
   /** Reps of the open set. */
   got: number;
