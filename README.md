@@ -76,7 +76,7 @@ npm start              # http://localhost:8787
 |---|---|---|
 | Unit | 60 | The stacks, the habit against published sets, the set by chance, the lift to open, the note, the answer, the next weight, the words |
 | Integration | 23 | Sign-in, the encrypted session, the short list of Hevy calls the server passes on |
-| Browser | 29 | The built page at five sizes, the whole path from the note to the answer, a ten-year history, axe-core accessibility rules |
+| Browser | 30 | The built page at five sizes, the whole path from the note to the answer, a ten-year history, axe-core accessibility rules |
 
 `npm test` runs the first two in a new random order, with every line of `src/core` covered. `npm run test:e2e` runs the third.
 

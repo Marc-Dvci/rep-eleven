@@ -146,6 +146,8 @@ test.describe("a connected account", () => {
   }
   interface Over {
     failAfter?: number;
+    /** One answer is cut off on the way. */
+    cut?: boolean;
     empty?: boolean;
     refuse?: boolean;
     notes?: Note[];
@@ -167,6 +169,7 @@ test.describe("a connected account", () => {
       }),
     );
     await page.route("**/auth/logout", (r) => ((connected = false), r.fulfill({ json: { connected } })));
+    let cut = false;
     await page.route("**/api/hevy/**", (r) => {
       const url = new URL(r.request().url());
       const method = r.request().method();
@@ -193,6 +196,10 @@ test.describe("a connected account", () => {
       }
       if (url.pathname.endsWith("/workouts")) {
         if (over.empty) return r.fulfill({ json: { page: 1, page_count: 0, workouts: [] } });
+        if (over.cut && n === 2 && !cut) {
+          cut = true;
+          return r.fulfill({ status: 200, contentType: "application/json", body: '{"page":2,"wor' });
+        }
         if (over.failAfter && n > over.failAfter) return r.fulfill({ status: 404, json: {} });
         if (over.pages) {
           const workouts = Array.from({ length: 10 }, (_, i) => {
@@ -312,6 +319,12 @@ test.describe("a connected account", () => {
     await expect(h1(page)).toContainText("No sets yet");
     await page.getByRole("button", { name: "Open the example log" }).click();
     await expect(h1(page)).toContainText("You stopped at 10");
+  });
+
+  test("asks again when an answer is cut off on the way", async ({ page }) => {
+    await connect(page, { cut: true });
+    await expect.poll(() => page.evaluate(() => Object.values(localStorage).join())).toContain("ana");
+    await expect(page.getByRole("alert")).toHaveCount(0);
   });
 
   test("keeps what it has read when Hevy stops answering, and offers to try again", async ({ page }) => {

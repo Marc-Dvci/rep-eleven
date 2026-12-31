@@ -47,14 +47,20 @@ async function renew(): Promise<boolean> {
   });
 }
 
+/** A connection that drops, or an answer that is cut off on the way. */
+const lost = () => undefined;
+
 async function ask<T>(path: string, init?: RequestInit): Promise<T> {
   for (let attempt = 0; ; attempt++) {
-    const r = await fetch(`/api/hevy/${path}`, init);
-    if (r.ok) return (r.status === 204 ? undefined : await r.json().catch(() => undefined)) as T;
-    if (r.status === 401 && attempt === 0 && (await renew())) continue;
+    // Only a reading may be asked again. A change could be made twice.
+    const again = attempt < 4 && !init;
+    const r = await fetch(`/api/hevy/${path}`, init).catch(lost);
+    const body: unknown = r?.ok ? await r.json().catch(lost) : undefined;
+    if (r?.ok && (init || body !== undefined)) return body as T;
+    if (r?.status === 401 && attempt === 0 && (await renew())) continue;
     // Hevy's limit counts over five minutes and says nothing about how long to wait.
-    if ((r.status === 429 || r.status >= 500) && attempt < 4 && !init) await wait(1500 * 2 ** attempt);
-    else throw new HevyError(r.status);
+    if (!again || (r && !r.ok && r.status !== 429 && r.status < 500)) throw new HevyError(r?.status ?? 0);
+    await wait((!r || r.ok ? 300 : 1500) * 2 ** attempt);
   }
 }
 
