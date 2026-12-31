@@ -333,9 +333,24 @@ test.describe("a connected account", () => {
     expect(asked).not.toContain("GET workouts");
   });
 
+  test("never shows the example on the way back from Hevy", async ({ page }) => {
+    await connect(page);
+    await page.evaluate(() => localStorage.clear());
+    await page.route("**/api/session", async (r) => {
+      await new Promise((done) => setTimeout(done, 400));
+      await r.fulfill({ json: { connected: true, signIn: true, username: "ana", until: now + 3.6e6 } });
+    });
+    await page.goto("/?sign-in=done");
+    await expect(page.getByText("Opening your log")).toBeVisible();
+    await expect(page.getByText("Example log")).toHaveCount(0);
+    await expect(h1(page)).toHaveText("You stopped at 8 on 42 sets. You never did 9.");
+    expect(new URL(page.url()).search).toBe("");
+  });
+
   test("proposes another lift on request, and comes round to the first", async ({ page }) => {
     const row = (i: number) => workout(2 + 4 * i, "row", "Seated Row (Machine)", 12);
     await connect(page, { more: Array.from({ length: 9 }, (_, i) => row(i)) });
+    await expect(page.getByText("ana", { exact: true })).toBeVisible();
     await expect(page.locator(".next")).toContainText("don't stop at 10 on Leg Extension");
     await page.getByRole("button", { name: "Another lift" }).click();
     await expect(page.locator(".next")).toContainText("don't stop at 12 on Seated Row");

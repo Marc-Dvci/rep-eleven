@@ -34,7 +34,7 @@ describe("signing in", () => {
     const back = await call(`/auth/callback?code=c&state=${to.searchParams.get("state")}`, {
       headers: { Cookie: cookies(start)[0]! },
     });
-    expect(back.headers.get("Location")).toBe("/");
+    expect(back.headers.get("Location")).toBe("/?sign-in=done");
     expect(String(hevy.mock.calls[0]![1]!.body)).toBe(
       "grant_type=authorization_code&code=c&client_id=client&client_secret=secret",
     );

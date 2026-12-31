@@ -9,7 +9,7 @@ import type { Unit } from "./words";
 export interface Log {
   mine: boolean;
   signIn: boolean;
-  /** Someone used this device before, and the page is finding out whether they are still connected. */
+  /** Someone has just signed in or used this device before, and the page is finding out whether they are connected. */
   waiting?: boolean;
   username?: string;
   sessions: Session[];
@@ -46,7 +46,8 @@ const example = (signIn: boolean): Log => ({
 export function useLog() {
   const [log, setLog] = useState<Log>(() => {
     const username = lastUser();
-    return username
+    // Back from Hevy, or back on a device that knows them: their own log comes next, so the example stays away.
+    return username || new URLSearchParams(location.search).get("sign-in") === "done"
       ? { mine: true, signIn: true, waiting: true, username, unit: "kg", sessions: [], notes: [], equipment: {} }
       : example(false);
   });

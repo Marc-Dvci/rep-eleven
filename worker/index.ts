@@ -106,7 +106,7 @@ async function callback(request: Request, env: Ready): Promise<Response> {
   const code = url.searchParams.get("code");
   if (!code || !expected || expected !== url.searchParams.get("state")) return redirect("/?sign-in=failed", forget);
   const t = await tokens(env, { grant_type: "authorization_code", code });
-  return t ? redirect("/", forget, await sessionCookie(t, env)) : redirect("/?sign-in=failed", forget);
+  return t ? redirect("/?sign-in=done", forget, await sessionCookie(t, env)) : redirect("/?sign-in=failed", forget);
 }
 
 async function session(request: Request, env: Ready): Promise<Tokens | undefined> {
