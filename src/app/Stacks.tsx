@@ -142,17 +142,16 @@ export function Stacks({ counts, habit, chosen, onChoose, opened = [], tall = tr
   );
 }
 
-/** A small stack for a row of the list: reps from five below the stop to five above. */
-export function MiniStacks({ counts, stop }: { counts: Counts; stop: number }) {
-  const first = Math.max(1, Math.min(stop - 5, LONGEST - 10));
-  const list = Array.from({ length: 11 }, (_, i) => counts[first + i] ?? 0);
+/** A small stack for a row of the list. Every row has the same scale, so the towers line up down the page. */
+export function MiniStacks({ counts }: { counts: Counts }) {
+  const list = counts.slice(1);
   const most = Math.max(1, ...list);
   return (
-    <svg className="mini" viewBox="0 0 99 26" aria-hidden="true">
+    <svg className="mini" viewBox={`0 0 ${LONGEST * 7} 26`} aria-hidden="true">
       {list.map((c, i) => (
-        <rect key={i} x={i * 9 + 1} y={24 - (22 * c) / most} width="7" height={Math.max(c ? 1 : 0, (22 * c) / most)} />
+        <rect key={i} x={i * 7 + 1} y={24 - (22 * c) / most} width="5" height={Math.max(c ? 1 : 0, (22 * c) / most)} />
       ))}
-      <rect className="floor" x="0" y="24.5" width="99" height="1" />
+      <rect className="floor" x="0" y="24.5" width={LONGEST * 7} height="1" />
     </svg>
   );
 }

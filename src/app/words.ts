@@ -1,4 +1,4 @@
-import type { Counts } from "../core/stacks";
+import { LONGEST, type Counts } from "../core/stacks";
 
 export const KG_PER_LB = 0.45359237;
 export type Unit = "kg" | "lbs";
@@ -63,4 +63,15 @@ export function meaning(counts: Counts, habit: number | undefined): string {
 }
 
 /** How long a lift has kept its stop. */
-export const heldFor = (held: number): string => (held === 0 ? "went past it last time" : workouts(held));
+export const heldFor = (held: number): string => (held === 0 ? "just passed it" : workouts(held));
+
+/** Where the sets of a lift without a stop end, leaving out the rarest tenth. */
+export function range(counts: Counts): string {
+  const total = counts.reduce((a, b) => a + b, 0);
+  const at = (share: number) => {
+    let seen = 0;
+    return counts.findIndex((c) => (seen += c) > share * total);
+  };
+  const [low, high] = [at(0.05), at(0.95)];
+  return `from ${low} to ${high === LONGEST ? `${high} or more` : high}`;
+}

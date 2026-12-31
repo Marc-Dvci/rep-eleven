@@ -25,6 +25,8 @@ const PLAN: Record<string, Row[]> = {
     ["062AB91A", "Seated Calf Raise", 3, 12, 20, 40, 5],
   ],
 };
+/** The one lift taken to the limit: its reps end anywhere, and climb with the months. */
+const PULL_UP = { title: "Pull Up", id: "1B2B1E7C", sets: 3 };
 const WARM_UP = new Set(["79D0BB3A", "D04AC939", "6A6C31A5"]);
 /** The lift whose set was opened in the last leg workout. */
 const OPENED = "11A123F3";
@@ -44,6 +46,7 @@ const midnight = (now: number) => {
 
 export function exampleLog(now: number): HevyWorkout[] {
   const roll = dice(11);
+  const free = dice(7);
   const out: HevyWorkout[] = [];
   const today = midnight(now);
   const names = Object.keys(PLAN);
@@ -53,23 +56,35 @@ export function exampleLog(now: number): HevyWorkout[] {
     const name = names[i % 3] ?? "Legs";
     if (roll() < 0.06) continue; // a missed day
     const done = i / (total - 1);
+    const pullUps = {
+      title: PULL_UP.title,
+      exercise_template_id: PULL_UP.id,
+      sets: Array.from({ length: PULL_UP.sets }, (_, k) => ({
+        type: "normal",
+        weight_kg: null,
+        reps: Math.round(6.5 + 4 * done - 1.4 * k + 2.4 * (free() - 0.5)),
+      })),
+    };
     const lastLegs = i > total - 1 - 3 && name === "Legs";
     out.push({
       id: `example-${back}`,
       title: name,
       start_time: new Date(today - back * DAY + 17.5 * 3_600_000).toISOString(),
-      exercises: (PLAN[name] ?? []).map(([id, title, sets, reps, from, to, step]) => {
-        const kg = Math.round((from + (to - from) * done) / step) * step;
-        const list = Array.from({ length: sets }, (_, k) => {
-          const slip = roll();
-          const less = slip < 0.015 + 0.02 * k ? 1 : slip > 0.99 ? 2 : 0;
-          return { type: "normal", weight_kg: kg, reps: reps - less + (roll() > 0.994 ? 1 : 0) };
-        });
-        if (id === OPENED && lastLegs) list[sets - 1] = { type: "normal", weight_kg: kg, reps: GOT };
-        if (WARM_UP.has(id))
-          list.unshift({ type: "warmup", weight_kg: Math.round((kg * 0.5) / step) * step, reps: 10 });
-        return { title, exercise_template_id: id, sets: list };
-      }),
+      exercises: [
+        ...(name === "Pull" ? [pullUps] : []),
+        ...(PLAN[name] ?? []).map(([id, title, sets, reps, from, to, step]) => {
+          const kg = Math.round((from + (to - from) * done) / step) * step;
+          const list = Array.from({ length: sets }, (_, k) => {
+            const slip = roll();
+            const less = slip < 0.015 + 0.02 * k ? 1 : slip > 0.99 ? 2 : 0;
+            return { type: "normal", weight_kg: kg, reps: reps - less + (roll() > 0.994 ? 1 : 0) };
+          });
+          if (id === OPENED && lastLegs) list[sets - 1] = { type: "normal", weight_kg: kg, reps: GOT };
+          if (WARM_UP.has(id))
+            list.unshift({ type: "warmup", weight_kg: Math.round((kg * 0.5) / step) * step, reps: 10 });
+          return { title, exercise_template_id: id, sets: list };
+        }),
+      ],
     });
   }
   return out.reverse();
@@ -83,8 +98,9 @@ export function exampleNotes(now: number): PinnedNote[] {
   return [{ id: "example", exercise_template_id: OPENED, content: openNote(10), created_at: created }];
 }
 
-export const EXAMPLE_EQUIPMENT: Record<string, string> = Object.fromEntries(
-  Object.values(PLAN)
+export const EXAMPLE_EQUIPMENT: Record<string, string> = Object.fromEntries([
+  [PULL_UP.id, "none"],
+  ...Object.values(PLAN)
     .flat()
     .map(([id, title]) => [id, /Barbell/.test(title) ? "barbell" : /Dumbbell/.test(title) ? "dumbbell" : "machine"]),
-);
+]);

@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
+import { byChance } from "../core/chance";
 import { stops, toOpen } from "../core/lifts";
 import { answer, found, waiting } from "../core/open";
 import { allSets, count, habit, LONGEST, ownProof } from "../core/stacks";
 import { Lifts } from "./Lifts";
-import { Answered, Pinned, Proposal, Waiting } from "./OpenSet";
+import { Answered, ByChance, Pinned, Proposal, Waiting } from "./OpenSet";
 import { Stacks } from "./Stacks";
 import { useLog, type Log } from "./useLog";
 import { headline, LINK, meaning, sets } from "./words";
@@ -43,6 +44,8 @@ export function App() {
     [sessions],
   );
   const given = useMemo(() => found(notes), [notes]);
+  const answered = given.length > 0 || opened.some((o) => o.answer);
+  const chance = useMemo(() => (answered ? undefined : byChance(sessions, now)), [answered, sessions, now]);
   const busy = new Set([...opened.map((o) => o.open.template), ...given.map((f) => f.template)]);
   const proposal =
     list.find((s) => s.template === picked && !busy.has(s.template)) ?? toOpen(list, (t) => equipment[t], busy);
@@ -113,6 +116,7 @@ export function App() {
                 )}
                 {!reads && (
                   <div className="sets">
+                    {chance && <ByChance chance={chance} unit={unit} />}
                     {opened.map((o) =>
                       o.answer ? (
                         <Answered
@@ -142,6 +146,12 @@ export function App() {
                         connected={log.mine}
                         onSaved={readNotes}
                       />
+                    )}
+                    {!proposal && list.length > 0 && opened.length === 0 && (
+                      <p>
+                        None of your machine, cable or dumbbell lifts keeps ending at the same number today, so there is
+                        no set to open. One will show up here when it does.
+                      </p>
                     )}
                   </div>
                 )}

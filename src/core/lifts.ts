@@ -1,4 +1,37 @@
-import { DAY, workingSets, type Session } from "./log";
+import { DAY, workingSets, type LoggedSet, type Session } from "./log";
+import { LONGEST } from "./stacks";
+
+/** One lift in one workout. */
+export interface Day {
+  title: string;
+  start: number;
+  /** The heaviest working weight, in kilograms. */
+  kg: number;
+  /** Reps of the longest working set. */
+  most: number;
+  work: LoggedSet[];
+}
+
+/** Every lift of a log, with its workouts, the latest first. */
+export function daysByLift(sessions: Session[], now: number): Map<string, Day[]> {
+  const days = new Map<string, Day[]>();
+  for (const s of [...sessions].sort((a, b) => b.start - a.start)) {
+    if (s.start > now) continue;
+    for (const lift of s.lifts) {
+      const work = workingSets(lift);
+      if (work.length === 0) continue;
+      const day: Day = {
+        title: lift.title,
+        start: s.start,
+        kg: Math.max(...work.map((w) => w.kg)),
+        most: Math.max(...work.map((w) => w.reps)),
+        work,
+      };
+      days.set(lift.template, [...(days.get(lift.template) ?? []), day]);
+    }
+  }
+  return days;
+}
 
 /** Where the sets of a lift stop today, and for how long they have. */
 export interface Stop {
@@ -13,10 +46,9 @@ export interface Stop {
   /** Weight at the start of the run and today, in kilograms. */
   from: number;
   to: number;
-  /** The latest workout with this lift. */
-  last: number;
-  /** Working sets in the run. */
+  /** Working sets in the run, and those that ended exactly at the stop. */
   sets: number;
+  exact: number;
 }
 
 /** A lift counts as current when it was done in the last eight weeks. */
@@ -30,26 +62,13 @@ const mostCommon = (list: number[]): number => {
   return [...n].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? 0;
 };
 
-/** The current lifts of a log, the longest-held stop first. */
+/** Whether a lift has a stop at all: at least half of its sets end exactly there. Sets that end anywhere have none. */
+export const settled = (s: Stop): boolean => s.exact > 0 && s.exact * 2 >= s.sets;
+
+/** The current lifts of a log: those with a stop first, the longest-held at the top. */
 export function stops(sessions: Session[], now: number): Stop[] {
-  const days = new Map<string, { title: string; start: number; kg: number; most: number; sets: number }[]>();
-  for (const s of [...sessions].sort((a, b) => b.start - a.start)) {
-    if (s.start > now) continue;
-    for (const lift of s.lifts) {
-      const work = workingSets(lift);
-      if (work.length === 0) continue;
-      const day = {
-        title: lift.title,
-        start: s.start,
-        kg: Math.max(...work.map((w) => w.kg)),
-        most: Math.max(...work.map((w) => w.reps)),
-        sets: work.length,
-      };
-      days.set(lift.template, [...(days.get(lift.template) ?? []), day]);
-    }
-  }
   const out: Stop[] = [];
-  for (const [template, all] of days) {
+  for (const [template, all] of daysByLift(sessions, now)) {
     const recent = all.filter((d) => d.start >= now - CURRENT_DAYS * DAY).slice(0, LATEST);
     const [latest] = all;
     if (!latest || recent.length < MIN_SESSIONS) continue;
@@ -57,6 +76,7 @@ export function stops(sessions: Session[], now: number): Stop[] {
     const past = all.findIndex((d) => d.most > reps);
     const run = past < 0 ? all : all.slice(0, past);
     const first = run.at(-1);
+    const work = (run.length > 0 ? run : recent).flatMap((d) => d.work);
     out.push({
       template,
       title: latest.title,
@@ -65,11 +85,14 @@ export function stops(sessions: Session[], now: number): Stop[] {
       since: first?.start ?? latest.start,
       from: first?.kg ?? latest.kg,
       to: latest.kg,
-      last: latest.start,
-      sets: run.reduce((n, d) => n + d.sets, 0),
+      sets: work.length,
+      exact: work.filter((w) => w.reps === reps).length,
     });
   }
-  return out.sort((a, b) => b.held - a.held || b.sets - a.sets || a.title.localeCompare(b.title));
+  return out.sort(
+    (a, b) =>
+      Number(settled(b)) - Number(settled(a)) || b.held - a.held || b.sets - a.sets || a.title.localeCompare(b.title),
+  );
 }
 
 /** Equipment on which a last set can end alone: the weight can be put down at any point. */
@@ -84,4 +107,12 @@ export const HELD = 4;
 
 /** The lift to open next: the longest-held stop among those that can be opened alone. */
 export const toOpen = (list: Stop[], equipment: (template: string) => string | undefined, busy: Set<string>) =>
-  list.find((s) => s.held >= HELD && s.reps >= 5 && !busy.has(s.template) && canOpen(s.title, equipment(s.template)));
+  list.find(
+    (s) =>
+      s.held >= HELD &&
+      s.reps >= 5 &&
+      s.reps < LONGEST &&
+      settled(s) &&
+      !busy.has(s.template) &&
+      canOpen(s.title, equipment(s.template)),
+  );

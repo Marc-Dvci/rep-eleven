@@ -24,7 +24,7 @@ export const height = (counts: Counts, reps: number): number =>
 
 /**
  * A stack is a habit when it stands at least three times above its neighbours. In published logs, sets taken to the limit stay below
- * that at every round number (docs/METHOD.md).
+ * that at every round number (scripts/build_pages.ts writes the method page from data/published.json).
  */
 export const HABIT = 3;
 const FEWEST = 20;

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { Chance } from "../core/chance";
 import type { Stop } from "../core/lifts";
 import { nextNote, openNote, trueWeight, type Answer, type Found, type Opened } from "../core/open";
 import { pin, rewrite, unpin } from "../hevy/client";
@@ -71,6 +72,24 @@ export function Proposal({ stop, unit, connected, onSaved }: ProposalProps) {
           </button>
         </p>
       )}
+    </section>
+  );
+}
+
+/** A set that went past its stop without being asked to: the lifter's own first answer, before any open set. */
+export function ByChance({ chance, unit }: { chance: Chance; unit: Unit }) {
+  const { reps, got } = chance;
+  return (
+    <section className="answer" aria-labelledby="chance-title">
+      <h2 id="chance-title">
+        {plain(chance.title)}: four workouts stopped at {reps}. Then you did {got}.
+      </h2>
+      <p>
+        That was on {day(chance.start)}, with {weight(chance.kg, unit)}. The four workouts before{" "}
+        {chance.same ? "had the same weight" : "never had more weight"}, and all ended at {reps}.
+        {chance.back && ` In the next one, you were back at ${reps}.`} This one happened by chance. An open set does it
+        on purpose.
+      </p>
     </section>
   );
 }

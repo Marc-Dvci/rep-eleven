@@ -85,6 +85,16 @@ test.describe("the example log", () => {
     await expect(page.locator(".detail")).toContainText("Open sets are for machines, cables and dumbbells");
   });
 
+  test("lists the lift that goes to the limit as one without a stop", async ({ page }) => {
+    await page.goto("/");
+    const row = page.locator(".lift-row").last();
+    await expect(row).toContainText("Pull Up");
+    await expect(row).toContainText("varies");
+    await row.click();
+    await expect(page.locator(".detail")).toContainText("Its sets end anywhere from");
+    await expect(page.locator(".detail").getByRole("button")).toHaveCount(0);
+  });
+
   test("says what happened when Hevy wasn't connected", async ({ page }) => {
     await page.goto("/?sign-in=declined");
     await expect(page.getByRole("alert")).toContainText("access was declined");
@@ -137,6 +147,7 @@ test.describe("a connected account", () => {
     refuse?: boolean;
     notes?: Note[];
     more?: object[];
+    only?: object[];
     pages?: number;
   }
 
@@ -186,7 +197,7 @@ test.describe("a connected account", () => {
           });
           return r.fulfill({ json: { page: n, page_count: over.pages, workouts } });
         }
-        const all = [...(over.more ?? []), ...log];
+        const all = over.only ?? [...(over.more ?? []), ...log];
         const page_count = Math.ceil(all.length / 10);
         return r.fulfill({ json: { page: n, page_count, workouts: all.slice((n - 1) * 10, n * 10) } });
       }
@@ -257,6 +268,30 @@ test.describe("a connected account", () => {
     await expect(page.locator(".plate.open")).toHaveCount(1);
     await expect(page.locator(".next")).toHaveCount(0);
     expect(notes[0]!.content).toBe("True set (Rep Eleven): 45 kg for 10. You did 16 at 40 kg.");
+  });
+
+  test("shows a set that went past its stop by chance, on the first visit", async ({ page }) => {
+    const past = { ...workout(1, "ext", "Leg Extension (Machine)", 14), id: "past" };
+    await connect(page, { more: [past] });
+    const chance = page.locator(".answer");
+    await expect(chance).toContainText("Leg Extension: four workouts stopped at 10. Then you did 14.");
+    await expect(chance).toContainText("The four workouts before had the same weight, and all ended at 10.");
+  });
+
+  test("says so when no lift has a stop to open", async ({ page }) => {
+    const press = (ago: number) => ({
+      ...workout(ago, "ext", "Leg Extension (Machine)", 10),
+      exercises: [
+        {
+          title: "Leg Extension (Machine)",
+          exercise_template_id: "ext",
+          sets: [10, 8, 7].map((reps) => ({ type: "normal", weight_kg: 40, reps })),
+        },
+      ],
+    });
+    await connect(page, { only: Array.from({ length: 8 }, (_, i) => press(1 + 4 * i)) });
+    await expect(page.locator(".sets")).toContainText("so there is no set to open");
+    await expect(page.locator(".next")).toHaveCount(0);
   });
 
   test("changes nothing on the page when Hevy refuses a note", async ({ page }) => {

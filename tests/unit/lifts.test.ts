@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canOpen, stops, toOpen } from "../../src/core/lifts";
+import { canOpen, settled, stops, toOpen } from "../../src/core/lifts";
 import { DAY } from "../../src/core/log";
 import { day, NOW, set, times } from "./make";
 
@@ -21,8 +21,8 @@ describe("where a lift stops", () => {
         since: NOW - 38 * DAY,
         from: 40,
         to: 45,
-        last: NOW - 3 * DAY,
         sets: 18,
+        exact: 18,
       },
     ]);
   });
@@ -32,7 +32,6 @@ describe("where a lift stops", () => {
     expect(stops([day(0, [set(14)]), ...log.map((s) => ({ ...s, start: s.start - DAY }))], NOW)[0]).toMatchObject({
       reps: 10,
       held: 0,
-      last: NOW,
     });
   });
   it("needs three workouts in the last eight weeks, and doesn't look ahead", () => {
@@ -47,6 +46,15 @@ describe("where a lift stops", () => {
     ];
     expect(stops(log, NOW).map((s) => s.held)).toEqual([9, 4]);
     expect(stops([...log].reverse(), NOW)).toEqual(stops(log, NOW));
+  });
+  it("needs half of the sets to end exactly there, and lists the others last", () => {
+    const tired = (i: number) => day(2 + i, [set(10), set(8 + (i % 2)), set(7)], "fly", "Chest Fly (Machine)");
+    const half = (i: number) => day(2 + i, [set(12), set(12), set(9), set(8)], "row", "Seated Row (Machine)");
+    const list = stops([...times(9, tired), ...times(5, half)], NOW);
+    expect(list.map((s) => [s.template, s.exact, s.sets, settled(s)])).toEqual([
+      ["row", 10, 20, true],
+      ["fly", 9, 27, false],
+    ]);
   });
   it("ignores lighter sets, which are warm-ups", () => {
     const log = times(4, (i) => day(2 + i, [set(20, 15), ...three(10)]));
@@ -74,6 +82,11 @@ describe("the lift to open", () => {
   it("skips a lift that has its open set already, and stops held for only a few workouts", () => {
     expect(toOpen(list, equipment, new Set(["curl"]))?.template).toBe("fly");
     expect(toOpen(list, equipment, new Set(["curl", "fly"]))).toBeUndefined();
-    expect(toOpen(stops(held(8, "heavy", 3), NOW), equipment, new Set())).toBeUndefined();
+    for (const reps of [3, 20, 30])
+      expect(toOpen(stops(held(8, "other", reps), NOW), equipment, new Set())).toBeUndefined();
+  });
+  it("is never one whose sets end anywhere", () => {
+    const tired = times(9, (i) => day(1 + i, [set(10), set(8), set(7)], "press", "Chest Press (Machine)"));
+    expect(toOpen(stops(tired, NOW), equipment, new Set())).toBeUndefined();
   });
 });

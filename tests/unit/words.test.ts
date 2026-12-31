@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import published from "../../data/published.json";
-import { day, headline, heldFor, meaning, plain, step, weight } from "../../src/app/words";
+import { day, headline, heldFor, meaning, plain, range, step, weight } from "../../src/app/words";
 import { count } from "../../src/core/stacks";
 import { set, times } from "./make";
 
@@ -40,6 +40,11 @@ describe("the words on the page", () => {
   });
   it("name a lift and its run the way people do", () => {
     expect(plain("Leg Extension (Machine)")).toBe("Leg Extension");
-    expect([0, 1, 12].map(heldFor)).toEqual(["went past it last time", "1 workout", "12 workouts"]);
+    expect([0, 1, 12].map(heldFor)).toEqual(["just passed it", "1 workout", "12 workouts"]);
+  });
+  it("say where sets without a stop end, leaving out the rare ones", () => {
+    const spread = (reps: number[]) => count(reps.map((r) => set(r)));
+    expect(range(spread([2, ...times(40, (i) => 6 + (i % 5)), 19]))).toBe("from 6 to 10");
+    expect(range(spread([15, 18, 22, 30]))).toBe("from 15 to 20 or more");
   });
 });

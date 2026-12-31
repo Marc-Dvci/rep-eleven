@@ -306,7 +306,7 @@ figcaption {
 .lifts-head,
 .lift-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 5rem 9rem 7rem 7rem 1rem;
+  grid-template-columns: minmax(0, 1fr) 5rem 9rem 7rem 10rem 1rem;
   gap: var(--space-4);
   align-items: center;
   width: 100%;
@@ -343,6 +343,12 @@ figcaption {
   font-weight: 800;
   line-height: 1;
 }
+.lift-row > span.varies {
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 400;
+  color: var(--muted);
+}
 .arrow {
   width: 0.75rem;
   fill: none;
@@ -354,7 +360,7 @@ figcaption {
   rotate: 180deg;
 }
 .mini {
-  width: 6.25rem;
+  width: 8.75rem;
   height: 1.625rem;
 }
 .mini rect {
@@ -378,7 +384,7 @@ figcaption {
     display: none;
   }
   .lift-row {
-    grid-template-columns: minmax(0, 1fr) 6.25rem 1rem;
+    grid-template-columns: minmax(0, 1fr) 7rem 1rem;
     gap: var(--space-1) var(--space-3);
   }
   .lift-row > span:first-child {
@@ -395,6 +401,8 @@ figcaption {
     color: var(--muted);
   }
   .mini {
+    width: 7rem;
+    height: 1.3rem;
     grid-column: 2;
     grid-row: 1 / 3;
   }

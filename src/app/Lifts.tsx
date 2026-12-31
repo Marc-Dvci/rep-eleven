@@ -1,8 +1,8 @@
 import type { Session } from "../core/log";
-import { canOpen, type Stop } from "../core/lifts";
-import { allSets, count, habit } from "../core/stacks";
+import { canOpen, settled, type Stop } from "../core/lifts";
+import { allSets, count, habit, LONGEST } from "../core/stacks";
 import { MiniStacks, Stacks } from "./Stacks";
-import { day, heldFor, weight, type Unit } from "./words";
+import { day, heldFor, range, sets, weight, type Unit } from "./words";
 
 interface Props {
   stops: Stop[];
@@ -26,22 +26,27 @@ export function Lifts({ stops, sessions, equipment, unit, open, onOpen, proposed
         <span>Stops at</span>
         <span>Never past it for</span>
         <span>Weight now</span>
-        <span>Its sets</span>
+        <span>Its sets, 1 to 20 reps</span>
       </div>
       {stops.map((s) => {
         const isOpen = open === s.template;
         const counts = count(allSets(sessions, s.template));
+        const fixed = settled(s);
         return (
           <div key={s.template} className="lift">
             <button className="lift-row" aria-expanded={isOpen} onClick={() => onOpen(isOpen ? undefined : s.template)}>
               <span>{s.title}</span>
               <span className="brief" aria-hidden="true">
-                {s.held === 0 ? `went past ${s.reps} last time` : `never past ${s.reps} for ${heldFor(s.held)}`}
+                {!fixed
+                  ? "no fixed stop"
+                  : s.held === 0
+                    ? `went past ${s.reps} last time`
+                    : `never past ${s.reps} for ${heldFor(s.held)}`}
               </span>
-              <span>{s.reps}</span>
-              <span>{heldFor(s.held)}</span>
+              <span className={fixed ? undefined : "varies"}>{fixed ? s.reps : "varies"}</span>
+              <span>{fixed && heldFor(s.held)}</span>
               <span>{s.to > 0 ? weight(s.to, unit) : "body weight"}</span>
-              <MiniStacks counts={counts} stop={s.reps} />
+              <MiniStacks counts={counts} />
               <svg className="arrow" viewBox="0 0 12 12" aria-hidden="true">
                 <path d="M2.5 4.5 6 8l3.5-3.5" />
               </svg>
@@ -49,21 +54,24 @@ export function Lifts({ stops, sessions, equipment, unit, open, onOpen, proposed
             {isOpen && (
               <div className="detail">
                 <Stacks counts={counts} habit={habit(counts, 6)} tall={false} />
-                <p>
-                  {s.held > 1
-                    ? `The last ${s.held} workouts with it, since ${day(s.since)}, never went past ${s.reps}.`
-                    : `It went past ${s.reps} in ${s.held === 0 ? "the latest workout" : "the workout before the latest"}.`}
-                  {s.from > 0 &&
-                    s.to > s.from * 1.01 &&
-                    ` The weight went from ${weight(s.from, unit)} to ${weight(s.to, unit)}.`}
-                </p>
-                {canOpen(s.title, equipment[s.template]) ? (
-                  proposed !== s.template && (
-                    <button className="soft" onClick={() => onPropose(s.template)}>
-                      Open a set on this one instead
-                    </button>
-                  )
+                {fixed ? (
+                  <p>
+                    {s.held > 1
+                      ? `The last ${s.held} workouts with it, since ${day(s.since)}, never went past ${s.reps}: ${s.exact.toLocaleString("en-GB")} of their ${sets(s.sets)} ended exactly there.`
+                      : `It went past ${s.reps} in ${s.held === 0 ? "the latest workout" : "the workout before the latest"}.`}
+                    {s.from > 0 &&
+                      s.to > s.from * 1.01 &&
+                      ` The weight went from ${weight(s.from, unit)} to ${weight(s.to, unit)}.`}
+                  </p>
                 ) : (
+                  <p>Its sets end anywhere {range(counts)}, so there is no stop to go past.</p>
+                )}
+                {fixed && canOpen(s.title, equipment[s.template]) && s.reps < LONGEST && proposed !== s.template && (
+                  <button className="soft" onClick={() => onPropose(s.template)}>
+                    Open a set on this one instead
+                  </button>
+                )}
+                {fixed && !canOpen(s.title, equipment[s.template]) && (
                   <p className="quiet">
                     Open sets are for machines, cables and dumbbells, where you can let go at any rep.
                   </p>
