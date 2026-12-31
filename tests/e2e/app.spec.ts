@@ -24,10 +24,13 @@ test.describe("the example log", () => {
       expect((await page.locator("header").boundingBox())!.height).toBeLessThan(70);
       const chart = (await page.locator(".stacks svg").first().boundingBox())!;
       expect(chart.y + chart.height, "the stacks are in the window").toBeLessThan(size.height);
+      // The letters themselves: browsers disagree on whether an outline belongs to the box of a text.
       const texts = await page.locator(".stacks svg text").evaluateAll((all) =>
-        all.map((t) => {
-          const { left, right, top, bottom } = t.getBoundingClientRect();
-          return { text: t.textContent, left, right, top, bottom };
+        (all as SVGTextElement[]).map((t) => {
+          const box = t.getBBox();
+          const at = t.ownerSVGElement!.getBoundingClientRect();
+          const [left, top] = [at.left + box.x, at.top + box.y];
+          return { text: t.textContent, left, right: left + box.width, top, bottom: top + box.height };
         }),
       );
       for (const [i, a] of texts.entries()) {
@@ -55,14 +58,14 @@ test.describe("the example log", () => {
   test("shows the lifts behind a stack, by mouse and by keyboard", async ({ page }) => {
     await page.goto("/");
     const caption = page.locator("figcaption").first();
-    await expect(caption).toContainText("One plate is");
+    await expect(caption).toContainText("Each plate stands for");
     await page.getByRole("button", { name: "8 reps:", exact: false }).first().click();
     await expect(caption).toContainText("8 reps: Squat (Barbell)");
     await page.getByRole("button", { name: "12 reps:" }).focus();
     await page.keyboard.press("Enter");
     await expect(caption).toContainText("12 reps: ");
     await page.keyboard.press("Enter");
-    await expect(caption).toContainText("One plate is");
+    await expect(caption).toContainText("Each plate stands for");
   });
 
   test("gives the answer of the opened set, and the next one to open", async ({ page }) => {

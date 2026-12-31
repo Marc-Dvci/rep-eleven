@@ -15,10 +15,14 @@ describe("the words on the page", () => {
     expect(headline(count([]), undefined)).toContain("No sets yet");
   });
   it("compare them with sets at the limit, as published logs show them", () => {
-    expect(meaning(counts(380, 20), 10)).toContain("two 11s for every five 10s. Yours show one for every 19.");
-    expect(meaning(counts(380, 0), 10)).toContain("Yours show none.");
-    expect(meaning(counts(10, 9), undefined)).toContain("to the limit");
+    expect(meaning(counts(380, 20), 10)).toContain("two 11s for every five 10s. Yours show one 11 for every 19.");
+    expect(meaning(counts(380, 0), 10)).toContain("Yours show not one 11.");
+    expect(meaning(counts(10, 9), undefined)).toContain("all out");
     expect(meaning(counts(10, 9), 15)).toContain("where the plan says");
+  });
+  it("never say how many reps were left", () => {
+    for (const habit of [10, 15])
+      expect(meaning(counts(380, 20), habit)).toContain("the log can't say how many reps you had left");
   });
   it.each([
     [8, 3 / 2],

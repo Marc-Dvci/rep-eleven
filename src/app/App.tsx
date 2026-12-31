@@ -44,8 +44,8 @@ export function App() {
     [sessions],
   );
   const given = useMemo(() => found(notes), [notes]);
-  const answered = given.length > 0 || opened.some((o) => o.answer);
-  const chance = useMemo(() => (answered ? undefined : byChance(sessions, now)), [answered, sessions, now]);
+  const tried = given.length > 0 || opened.some((o) => o.answer);
+  const chance = useMemo(() => (tried ? undefined : byChance(sessions, now)), [tried, sessions, now]);
   const busy = new Set([...opened.map((o) => o.open.template), ...given.map((f) => f.template)]);
   const proposal =
     list.find((s) => s.template === picked && !busy.has(s.template)) ?? toOpen(list, (t) => equipment[t], busy);
@@ -102,14 +102,14 @@ export function App() {
                     ].map((reps) => ({ reps, label: "open set" }))}
                     note={(plate) =>
                       column === undefined
-                        ? `Every working set you logged, by its number of reps. One plate is ${sets(plate)}. ${reads ? `Still reading, ${Math.round((log.progress ?? 0) * 100)}%.` : "Press a stack to see its lifts."}`
+                        ? `Every working set you logged, by its number of reps. Each plate stands for ${sets(plate)}. ${reads ? `Still reading, ${Math.round((log.progress ?? 0) * 100)}%.` : `${tried ? "The orange one is an open set, with no number to stop at. " : ""}Choose a stack to see which lifts built it.`}`
                         : made(sessions, column, title)
                     }
                   />
                 </figure>
                 {proof && stop && (
                   <p className="proof">
-                    Your own log shows it too. In the {sets(proof.limit.sets)} you marked as taken to the limit,{" "}
+                    Your own log shows it too. In the {sets(proof.limit.sets)} you marked as failure or RPE 9.5 and up,{" "}
                     {proof.limit.at} ended at {stop} and {proof.limit.next} at {stop + 1}. In the others, it was{" "}
                     {proof.others.at} and {proof.others.next}.
                   </p>

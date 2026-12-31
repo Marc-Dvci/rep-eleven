@@ -38,7 +38,7 @@ export function headline(counts: Counts, habit: number | undefined): string {
 }
 
 /**
- * How sets taken to the limit end in the logs people have published, for the median person (data/published.json): 1.5 eights for each nine,
+ * How all-out sets end in the logs people have published, for the median person (data/published.json): 1.5 eights for each nine,
  * 2.4 tens for each eleven, 3 twelves for each thirteen.
  */
 const AT_THE_LIMIT: Record<number, string> = {
@@ -50,16 +50,19 @@ const AT_THE_LIMIT: Record<number, string> = {
 /** These words lead to the figures behind the sentence. */
 export const LINK = "published logs";
 
-/** What the stack means, next to what sets at the limit look like. */
+const UNKNOWN = "and the log can't say how many reps you had left.";
+
+/** What the stack means, next to what all-out sets look like. */
 export function meaning(counts: Counts, habit: number | undefined): string {
   if (habit === undefined)
-    return "That is what a log looks like when sets go to the limit: they end at 7, 11, 9 or 13, wherever the muscle gives out.";
+    return "That is what a log looks like when sets go all out: they end at 7, 11, 9 or 13, wherever the muscle gives out.";
   const usual = AT_THE_LIMIT[habit];
   const next = counts[habit + 1] ?? 0;
   if (!usual)
-    return "When a set goes to the limit, it ends wherever the muscle gives out. Yours end where the plan says.";
-  const yours = next === 0 ? "none" : `one for every ${Math.round((counts[habit] ?? 0) / next)}`;
-  return `In ${LINK}, sets taken to the limit show ${usual}. Yours show ${yours}. The plan ends your sets before the muscle does.`;
+    return `When a set goes all out, it ends wherever the muscle gives out. Most of yours end where the plan says, ${UNKNOWN}`;
+  const yours =
+    next === 0 ? `not one ${habit + 1}` : `one ${habit + 1} for every ${Math.round((counts[habit] ?? 0) / next)}`;
+  return `In ${LINK}, all-out sets show ${usual}. Yours show ${yours}. So the plan ends most of your sets, ${UNKNOWN}`;
 }
 
 /** How long a lift has kept its stop. */

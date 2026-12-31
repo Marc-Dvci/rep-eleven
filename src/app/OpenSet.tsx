@@ -36,10 +36,8 @@ export function Proposal({ stop, unit, connected, onSaved }: ProposalProps) {
       </h2>
       <p>
         It hasn't gone past {stop.reps} for {workouts(stop.held)} in a row, since {day(stop.since)}
-        {climbed
-          ? `, while the weight went from ${weight(stop.from, unit)} to ${weight(stop.to, unit)}. The plates changed, the reps never did.`
-          : "."}{" "}
-        One last set without a number shows how many reps were left.
+        {climbed ? `, while the weight went from ${weight(stop.from, unit)} to ${weight(stop.to, unit)}.` : "."} Keep
+        going on your last set, just once, and you will know how many reps you still had.
       </p>
       {state.at === "idle" &&
         (connected ? (
