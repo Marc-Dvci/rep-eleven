@@ -13,10 +13,12 @@ interface ProposalProps {
   unit: Unit;
   connected: boolean;
   onSaved: () => Promise<void>;
+  /** Proposes another lift instead, when there is one. */
+  onOther?: () => void;
 }
 
 /** One lift whose last set should have no number to stop at, and the note that says so in Hevy. */
-export function Proposal({ stop, unit, connected, onSaved }: ProposalProps) {
+export function Proposal({ stop, unit, connected, onSaved, onOther }: ProposalProps) {
   const [state, setState] = useState<State>({ at: "idle" });
   const save = async () => {
     setState({ at: "saving" });
@@ -37,18 +39,26 @@ export function Proposal({ stop, unit, connected, onSaved }: ProposalProps) {
       <p>
         It hasn't gone past {stop.reps} for {workouts(stop.held)} in a row, since {day(stop.since)}
         {climbed ? `, while the weight went from ${weight(stop.from, unit)} to ${weight(stop.to, unit)}.` : "."} Keep
-        going on your last set, just once, and you will know how many reps you still had.
+        going on your last set, just once, to see how many more you have.
       </p>
-      {state.at === "idle" &&
-        (connected ? (
-          <button className="main" onClick={() => setState({ at: "preview" })}>
-            Open a set
-          </button>
-        ) : (
-          <a className="main" href="/auth/login">
-            Connect Hevy to open yours
-          </a>
-        ))}
+      {state.at === "idle" && (
+        <div className="actions">
+          {connected ? (
+            <button className="main" onClick={() => setState({ at: "preview" })}>
+              Open a set
+            </button>
+          ) : (
+            <a className="main" href="/auth/login">
+              Connect Hevy to open yours
+            </a>
+          )}
+          {onOther && (
+            <button className="soft" onClick={onOther}>
+              Another lift
+            </button>
+          )}
+        </div>
+      )}
       {(state.at === "preview" || state.at === "saving") && (
         <div className="preview">
           <p>Hevy will show this on {stop.title} while you train:</p>
@@ -95,18 +105,21 @@ export function ByChance({ chance, unit }: { chance: Chance; unit: Unit }) {
 interface WaitingProps {
   open: Opened;
   title: string;
+  /** The latest workout with the lift since the note, when it ended before the old stop. */
+  short?: Answer;
   onSaved: () => Promise<void>;
 }
 /** An open set pinned in Hevy, before the workout that answers it. */
-export function Waiting({ open, title, onSaved }: WaitingProps) {
+export function Waiting({ open, title, short, onSaved }: WaitingProps) {
   const [failed, setFailed] = useState(false);
   const remove = () => unpin(open.note.id).then(onSaved, () => setFailed(true));
   return (
     <section className="next" aria-label={`Open set on ${title}`}>
       <h2>{plain(title)} has an open set waiting</h2>
       <p>
-        The note is on the exercise in Hevy since {day(open.since)}. The answer appears here after your next workout
-        with it.
+        {short
+          ? `On ${day(short.start)} it ended at ${short.got}, before your usual ${open.reps}. That was a hard day and no answer, so the note stays on for the next one.`
+          : `The note is on the exercise in Hevy since ${day(open.since)}. The answer appears here after your next workout with it.`}
       </p>
       <button className="soft" onClick={() => void remove()}>
         Take the note off
@@ -177,13 +190,13 @@ export function Answered({ open, answer, title, unit, equipment, connected, onSa
     <section className="answer" aria-labelledby={`answer-${open.note.id}`}>
       <h2 id={`answer-${open.note.id}`}>
         {left > 0
-          ? `${plain(title)}: you always stopped at ${reps}. You had ${answer.got}.`
+          ? `${plain(title)}: you kept stopping at ${reps}. You had ${answer.got}.`
           : `${plain(title)}: ${answer.got} was all there was.`}
       </h2>
       <p>
         {left > 0
           ? `On ${day(answer.start)}, your open set went ${left} ${left === 1 ? "rep" : "reps"} past the usual stop at ${weight(answer.kg, unit)}.`
-          : `Your open set of ${day(answer.start)} ended at ${answer.got} with ${weight(answer.kg, unit)}, so your usual stop is already the limit there.`}{" "}
+          : `Your open set of ${day(answer.start)} ended at ${answer.got} with ${weight(answer.kg, unit)}, so your usual stop was the limit that day.`}{" "}
         {heavier && (
           <>
             For a {reps} that really ends at {reps}, load <b>{weight(next, unit)}</b>.

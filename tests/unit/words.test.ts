@@ -11,18 +11,25 @@ describe("the words on the page", () => {
   it("say where the sets stop, and what comes after", () => {
     expect(headline(counts(1384, 72), 10)).toBe("You stopped at 10 on 1,384 sets. You did 11 on 72.");
     expect(headline(counts(30, 0), 10)).toBe("You stopped at 10 on 30 sets. You never did 11.");
-    expect(headline(counts(5, 4), undefined)).toBe("Your sets don't stop at a round number.");
+    expect(headline(counts(25, 24), undefined)).toBe("Your sets don't pile up at one number.");
+    expect(headline(counts(19, 4), undefined)).toBe("23 sets so far. Too few to show where you stop.");
     expect(headline(count([]), undefined)).toContain("No sets yet");
   });
   it("compare them with sets at the limit, as published logs show them", () => {
     expect(meaning(counts(380, 20), 10)).toContain("two 11s for every five 10s. Yours show one 11 for every 19.");
     expect(meaning(counts(380, 0), 10)).toContain("Yours show not one 11.");
-    expect(meaning(counts(10, 9), undefined)).toContain("all out");
-    expect(meaning(counts(10, 9), 15)).toContain("where the plan says");
+    expect(meaning(counts(25, 24), undefined)).toContain("wherever the muscle gives out");
+    expect(meaning(counts(19, 4), undefined)).toContain("once 20 sets have ended at the same number");
+    expect(meaning(counts(10, 9), 15)).toContain("your 15s look planned");
+  });
+  it("name the other towers too", () => {
+    const three = count([10, 12, 15].flatMap((reps) => times(40, () => set(reps))));
+    expect(meaning(three, 10)).toContain("So your 10s look planned, and your 12s and 15s too.");
+    expect(meaning(counts(380, 20), 10)).toContain("So your 10s look planned. The log");
   });
   it("never say how many reps were left", () => {
     for (const habit of [10, 15])
-      expect(meaning(counts(380, 20), habit)).toContain("the log can't say how many reps you had left");
+      expect(meaning(counts(380, 20), habit)).toContain("The log can't say how many reps you had left");
   });
   it.each([
     [8, 3 / 2],
@@ -50,5 +57,9 @@ describe("the words on the page", () => {
     const spread = (reps: number[]) => count(reps.map((r) => set(r)));
     expect(range(spread([2, ...times(40, (i) => 6 + (i % 5)), 19]))).toBe("from 6 to 10");
     expect(range(spread([15, 18, 22, 30]))).toBe("from 15 to 20 or more");
+  });
+  it("rest on published counts that add up", () => {
+    for (const side of [published.easy, published.limit])
+      expect(side.counts.reduce((a, b) => a + b, 0)).toBe(side.sets);
   });
 });

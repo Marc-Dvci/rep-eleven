@@ -1,4 +1,4 @@
-import { LONGEST, type Counts } from "../core/stacks";
+import { FEWEST, LONGEST, others, type Counts } from "../core/stacks";
 
 export const KG_PER_LB = 0.45359237;
 export type Unit = "kg" | "lbs";
@@ -7,7 +7,7 @@ export function weight(kg: number, unit: Unit): string {
   // The space keeps the number and its unit on one line.
   return `${Number(n.toFixed(n % 1 > 0.04 && n % 1 < 0.96 ? 1 : 0))}\u00a0${unit === "kg" ? "kg" : "lb"}`;
 }
-/** The smallest jump on the rack, in kilograms. Dumbbells go up by smaller ones. */
+/** The smallest jump on the rack, in kilograms: 5 lb, 2.5 kg, or 1 kg for dumbbells. */
 export const step = (unit: Unit, equipment: string | undefined): number =>
   unit === "lbs" ? 5 * KG_PER_LB : equipment === "dumbbell" ? 1 : 2.5;
 
@@ -26,11 +26,15 @@ const many = (n: number, one: string) => `${n.toLocaleString("en-GB")} ${one}${n
 export const sets = (n: number): string => many(n, "set");
 export const workouts = (n: number): string => many(n, "workout");
 
+/** With fewer sets, no number can stand out, so nothing is said about the lifter. */
+const tooFew = (counts: Counts): boolean => Math.max(0, ...counts.slice(5)) < FEWEST;
+
 /** The one thing to say first. */
 export function headline(counts: Counts, habit: number | undefined): string {
   const total = counts.reduce((a, b) => a + b, 0);
   if (total === 0) return "No sets yet. Your first stack starts with your next workout.";
-  if (habit === undefined) return "Your sets don't stop at a round number.";
+  if (habit === undefined && tooFew(counts)) return `${sets(total)} so far. Too few to show where you stop.`;
+  if (habit === undefined) return "Your sets don't pile up at one number.";
   const next = counts[habit + 1] ?? 0;
   const passed =
     next === 0 ? `You never did ${habit + 1}.` : `You did ${habit + 1} on ${next.toLocaleString("en-GB")}.`;
@@ -50,19 +54,29 @@ const AT_THE_LIMIT: Record<number, string> = {
 /** These words lead to the figures behind the sentence. */
 export const LINK = "published logs";
 
-const UNKNOWN = "and the log can't say how many reps you had left.";
+const list = (all: number[]): string =>
+  all.length < 2
+    ? `${all[0]}s`
+    : `${all
+        .slice(0, -1)
+        .map((n) => `${n}s`)
+        .join(", ")} and ${all.at(-1)}s`;
 
 /** What the stack means, next to what all-out sets look like. */
 export function meaning(counts: Counts, habit: number | undefined): string {
+  if (habit === undefined && tooFew(counts))
+    return `A habit shows once ${FEWEST} sets have ended at the same number. Until then, here is what you have.`;
   if (habit === undefined)
-    return "That is what a log looks like when sets go all out: they end at 7, 11, 9 or 13, wherever the muscle gives out.";
+    return "All-out sets look like that: they end at 7, 11, 9 or 13, wherever the muscle gives out.";
   const usual = AT_THE_LIMIT[habit];
   const next = counts[habit + 1] ?? 0;
-  if (!usual)
-    return `When a set goes all out, it ends wherever the muscle gives out. Most of yours end where the plan says, ${UNKNOWN}`;
   const yours =
     next === 0 ? `not one ${habit + 1}` : `one ${habit + 1} for every ${Math.round((counts[habit] ?? 0) / next)}`;
-  return `In ${LINK}, all-out sets show ${usual}. Yours show ${yours}. So the plan ends most of your sets, ${UNKNOWN}`;
+  const compared = usual
+    ? `In ${LINK}, all-out sets show ${usual}. Yours show ${yours}.`
+    : "When a set goes all out, it ends wherever the muscle gives out.";
+  const too = others(counts, habit);
+  return `${compared} So your ${habit}s look planned${too.length > 0 ? `, and your ${list(too.slice(0, 3))} too` : ""}. The log can't say how many reps you had left.`;
 }
 
 /** How long a lift has kept its stop. */

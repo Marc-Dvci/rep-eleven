@@ -27,7 +27,7 @@ export const height = (counts: Counts, reps: number): number =>
  * that at every round number (scripts/build_pages.ts writes the method page from data/published.json).
  */
 export const HABIT = 3;
-const FEWEST = 20;
+export const FEWEST = 20;
 /** Below five reps, the plan decides: nobody logs a six when the programme says five heavy ones. */
 const LOWEST = 5;
 
@@ -39,6 +39,12 @@ export function habit(counts: Counts, fewest = FEWEST): number | undefined {
       found = n;
   return found;
 }
+
+/** Every other rep count that stands out like the habit does, in order. */
+export const others = (counts: Counts, main: number | undefined): number[] =>
+  counts.flatMap((c, n) =>
+    n >= LOWEST && n < LONGEST && n !== main && c >= FEWEST && height(counts, n) >= HABIT ? [n] : [],
+  );
 
 /** Whether the lifter said that the set went to the limit. */
 export const atLimit = (s: LoggedSet): boolean => s.type === "failure" || (s.rpe ?? 0) >= 9.5;

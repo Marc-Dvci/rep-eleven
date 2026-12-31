@@ -67,15 +67,26 @@ export interface Answer {
   start: number;
 }
 
-/** The first workout started after the note, with that lift: its longest working set is the answer. */
+/**
+ * The set the note asked for: the last working set of a workout, or one before it that went further with no less weight. The first
+ * workout after the note that gets as far as the old stop gives the answer. One that ends before it was a hard day, and says nothing.
+ */
 export function answer(open: Opened, sessions: Session[]): Answer | undefined {
-  const [session] = sessions
-    .filter((s) => s.start > open.since && s.lifts.some((l) => l.template === open.template))
-    .sort((a, b) => a.start - b.start);
-  const lift = session?.lifts.find((l) => l.template === open.template);
-  if (!session || !lift) return undefined;
-  const [best] = workingSets(lift).sort((a, b) => b.reps - a.reps || b.kg - a.kg);
-  return best && { got: best.reps, kg: best.kg, start: session.start };
+  return tries(open, sessions).find((t) => t.got >= open.reps);
+}
+
+/** What the open set gave in each workout since the note, the first one first. */
+export function tries(open: Opened, sessions: Session[]): Answer[] {
+  return sessions
+    .filter((s) => s.start > open.since)
+    .sort((a, b) => a.start - b.start)
+    .flatMap((s) => {
+      const work = s.lifts.filter((l) => l.template === open.template).flatMap(workingSets);
+      const last = work.at(-1);
+      if (!last) return [];
+      const [best] = work.filter((w) => w.kg >= last.kg).sort((a, b) => b.reps - a.reps || b.kg - a.kg);
+      return best ? [{ got: best.reps, kg: best.kg, start: s.start }] : [];
+    });
 }
 
 /** Beyond this, one long set says little about a heavy one, so the weight goes up in steps. */

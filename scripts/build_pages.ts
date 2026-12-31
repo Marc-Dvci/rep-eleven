@@ -14,6 +14,7 @@ const d = JSON.parse(readFileSync("data/published.json", "utf8")) as {
   pastByChance: number;
   easy: Side;
   limit: Side;
+  weightCheck: { pairs: number; people: number; within10: number; tooHeavy: number };
   perNext: Record<string, { limit: number; others: number }>;
 };
 const n = (x: number) => x.toLocaleString("en-GB");
@@ -49,7 +50,7 @@ function stacks(side: Side, left: number, width: number, title: string, note: st
 }
 const figure =
   (): string => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 284" role="img" aria-labelledby="figure-title">
-<title id="figure-title">Number of sets by reps. Easy sets pile up at 8, 10 and 12. Sets taken to the limit make one hill around 6 to 8.</title>
+<title id="figure-title">Number of sets by reps. Easy sets pile up at 8, 10 and 12. Sets taken to the limit make a hill around 6 to 8, with smaller piles at 10 and 12.</title>
 <style>.t{font:700 19px "Instrument Sans",system-ui,sans-serif;fill:#14181c}.s{font:400 15px "Instrument Sans",system-ui,sans-serif;fill:#505a63}.n{font:700 15px "Instrument Sans",system-ui,sans-serif;fill:#505a63;text-anchor:middle}</style>
 ${stacks(d.easy, 0, 460, "Sets with reps to spare", `${n(d.easy.sets)} sets rated 8.5 or less out of 10 for effort`)}
 ${stacks(d.limit, 510, 455, "Sets taken to the limit", `${n(d.limit.sets)} sets rated 9.5 or more, or marked as failure`)}
@@ -82,9 +83,9 @@ writeFileSync(
     `      <h1>Reps pile up where the plan ends, and scatter where the muscle does</h1>
       <p>${d.logs} lifters have published their workout logs on GitHub, from Hevy and other trackers: ${n(d.sets)} working sets. In them, ${n(d.tens)} sets ended at 10 and
       ${n(d.elevens)} at 11. Not one of the ${d.logs} people has more 11s than 10s.</p>
-      <p>A muscle doesn't count, so the plan must be ending most of those sets. Some of these lifters also wrote down how hard each set was, which makes it possible to check.</p>
+      <p>A muscle doesn't count, so the plan probably ended many of those sets. Some of these lifters also wrote down how hard each set was, which makes it possible to check.</p>
       <figure>${figure()}</figure>
-      <p>With reps to spare, sets pile up at 8, 10 and 12, and the numbers between them are nearly empty. At the limit the piles shrink, and most sets form one hill around 6 to 8.</p>
+      <p>With reps to spare, sets pile up at 8, 10 and 12, and the numbers between them are nearly empty. At the limit the piles shrink, and a hill rises around 6 to 8.</p>
       <p>The change shows person by person as well. This table counts how many sets end at a round number for each set that goes one rep further, for the median lifter.</p>
       <div class="wide"><table>
         <thead><tr><th scope="col">Round number</th><th scope="col">Sets at the limit</th><th scope="col">All other sets</th></tr></thead>
@@ -100,17 +101,17 @@ ${Object.entries(d.perNext)
       <h2>What Rep Eleven concludes from your log</h2>
       <p>Warm-ups are left out, marked or not: a set counts as work from 90% of the day's heaviest weight for that lift. A rep count is called a habit when at least 20 sets end there and it stands three
       times above the counts beside it. Published sets at the limit stay below that at every round number.</p>
-      <p>A habit is a fact about when you stop. It doesn't say how many reps were left. I tried to compute that number from the log and tested it on lifters who had marked their hardest sets: every formula I tried
-      did worse than simply repeating the lifter's own usual reps. So Rep Eleven never guesses it. It proposes one set with no number to stop at, and that set answers.</p>
+      <p>A habit is a fact about when you stop. It doesn't say how many reps were left. I tried to compute that number from the log and tested it on lifters who had marked their hardest sets: repeating what they did in their last three workouts was 1.8 reps off on average, and the best formula was 2.1 off. So Rep Eleven never guesses it. It proposes one set with no number to stop at, and that set answers.</p>
       <h2>When it has already happened</h2>
       <p>In ${d.pastByChance} of the ${d.logs} published logs, four workouts in a row ended at the same number, and within two weeks a set went at least two reps further with no less weight. That is fast for
       new strength, so most of those reps were probably there all along. Until your first open set has its answer, Rep Eleven looks for such a set in your log and shows you the one that went furthest.</p>
       <h2>Which lift to open</h2>
-      <p>The one that has gone the most workouts in a row without passing its stop: at least four, with half of the sets or more ending exactly there. It has to be on a machine, a cable or with dumbbells,
+      <p>The one that has gone the most workouts in a row without passing its stop: at least four, with half of the sets or more ending exactly there. It has to be on a machine, a cable (Hevy counts them as machines) or with dumbbells,
       where a set can end at any rep. Squats, deadlifts, lunges and Olympic lifts are never proposed. A lift whose sets end anywhere has no stop, and the list says that it varies.</p>
       <h2>From the answer to a weight</h2>
-      <p>Each rep is taken as worth a thirtieth of the weight (the Epley formula). 15 reps at 40 kg make 45 kg the weight for a set that ends at 10, once rounded down to a plate. The weight goes up by a
-      fifth at most in one step.</p>
+      <p>Each rep is taken as worth a thirtieth of the weight (the Epley formula). 15 reps at 40 kg make 45 kg the weight for a set that ends at 10, once rounded down to a plate. The weight goes up by a fifth at most in one step.</p>
+      <p>I checked this on the published logs, with ${d.weightCheck.pairs} pairs of all-out sets by ${d.weightCheck.people} people: a long set, and a heavier one of 8 to 12 reps on the same lift within two weeks. From the first, the
+      formula came within 10% of the weight of the second in ${d.weightCheck.within10}% of the pairs. It was usually a little light, and more than 5% too heavy in ${d.weightCheck.tooHeavy}% of them.</p>
       <h2>Why it matters</h2>
       <p>Stopping short is a fair choice, and often a good one. But most lifters don't know that they do it: when 160 trained men were asked to load the bench press with their usual weight for 10 reps and
       then to go to the limit, <a href="https://pubmed.ncbi.nlm.nih.gov/29112055/">they did 16 on average</a>.</p>`,
@@ -134,10 +135,10 @@ writeFileSync(
       <h2>Where it is kept</h2>
       <p>The counting runs in your browser, and your workouts are stored there so that the next visit is quick. The server signs you in and passes your requests to Hevy without storing them. Your sign-in is
       kept in an encrypted cookie that only this server can read, for 90 days after your last visit.</p>
-      <p>There are no ads, no analytics and no artificial intelligence service. Nothing is shared with anyone, and no data from different people is ever combined. The figures about other lifters come from
+      <p>There are no ads, no analytics and no artificial intelligence service. Nothing is shared with anyone, and the workouts of connected accounts are never put together. The figures about other lifters come from
       logs that their owners published on GitHub. The site runs on Cloudflare.</p>
       <h2>How to remove it</h2>
-      <p>Press Disconnect. That deletes the workouts from this browser, and the sign-in cookie. You can also end the access from Hevy, under Settings, in Apps and AI plugins.</p>
+      <p>Press Disconnect. That deletes the workouts from this browser, and the sign-in cookie. If a note of Rep Eleven is still pinned in Hevy, it asks whether to take it off as well. You can also end the access from Hevy, under Settings, in Apps and AI plugins.</p>
       <h2>Your rights</h2>
       <p>Rep Eleven relies on your consent, which you give when you connect and take back when you disconnect. For a question or a request under the GDPR, write through
       <a href="https://github.com/Marc-Dvci">GitHub</a>. You can also complain to the <a href="https://www.cnil.fr/en">CNIL</a>.</p>`,

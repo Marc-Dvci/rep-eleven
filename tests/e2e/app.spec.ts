@@ -71,7 +71,7 @@ test.describe("the example log", () => {
   test("gives the answer of the opened set, and the next one to open", async ({ page }) => {
     await page.goto("/");
     const answer = page.locator(".answer");
-    await expect(answer).toContainText("Seated Leg Curl: you always stopped at 10. You had 15.");
+    await expect(answer).toContainText("Seated Leg Curl: you kept stopping at 10. You had 15.");
     await expect(answer).toContainText("load 45\u00a0kg");
     await expect(page.locator(".next")).toContainText("Next time, don't stop at 10 on Leg Extension");
   });
@@ -157,6 +157,7 @@ test.describe("a connected account", () => {
   async function connect(page: Page, over: Over = {}) {
     let connected = true;
     const notes: Note[] = [...(over.notes ?? [])];
+    const events: object[] = [];
     const asked: string[] = [];
     await page.route("**/api/session", (r) =>
       r.fulfill({
@@ -204,7 +205,7 @@ test.describe("a connected account", () => {
         const page_count = Math.ceil(all.length / 10);
         return r.fulfill({ json: { page: n, page_count, workouts: all.slice((n - 1) * 10, n * 10) } });
       }
-      if (url.pathname.endsWith("/events")) return r.fulfill({ json: { page: 1, page_count: 1, events: [] } });
+      if (url.pathname.endsWith("/events")) return r.fulfill({ json: { page: 1, page_count: 1, events } });
       if (url.pathname.endsWith("/user/info")) return r.fulfill({ json: { data: { weight_unit: "kg" } } });
       if (url.pathname.endsWith("/pinned_notes"))
         return r.fulfill({ json: { page: 1, page_count: 1, pinned_notes: notes } });
@@ -215,12 +216,13 @@ test.describe("a connected account", () => {
           exercise_templates: [
             { id: "ext", title: "Leg Extension (Machine)", equipment: "machine" },
             { id: "bench", title: "Bench Press (Barbell)", equipment: "barbell" },
+            { id: "row", title: "Seated Row (Machine)", equipment: "machine" },
           ],
         },
       });
     });
     await page.goto("/");
-    return { notes, asked };
+    return { notes, asked, events };
   }
   const OPEN = (ago: number): Note => ({
     id: "b459cba5-cd6d-463c-abd6-54f8eafcadcb",
@@ -264,7 +266,7 @@ test.describe("a connected account", () => {
       },
     ];
     const { notes } = await connect(page, { notes: [OPEN(2)], more });
-    await expect(page.locator(".answer")).toContainText("you always stopped at 10. You had 16.");
+    await expect(page.locator(".answer")).toContainText("you kept stopping at 10. You had 16.");
     await page.getByRole("button", { name: "Pin 45\u00a0kg in Hevy" }).click();
     await expect(page.locator(".answer")).toHaveCount(0);
     await expect(page.locator(".pinned")).toContainText("Leg Extension gave 16 instead of 10 at 40 kg.");
@@ -330,6 +332,54 @@ test.describe("a connected account", () => {
     await expect.poll(() => asked).toContain("GET workouts/events");
     expect(asked).not.toContain("GET workouts");
   });
+
+  test("proposes another lift on request, and comes round to the first", async ({ page }) => {
+    const row = (i: number) => workout(2 + 4 * i, "row", "Seated Row (Machine)", 12);
+    await connect(page, { more: Array.from({ length: 9 }, (_, i) => row(i)) });
+    await expect(page.locator(".next")).toContainText("don't stop at 10 on Leg Extension");
+    await page.getByRole("button", { name: "Another lift" }).click();
+    await expect(page.locator(".next")).toContainText("don't stop at 12 on Seated Row");
+    await page.getByRole("button", { name: "Another lift" }).click();
+    await expect(page.locator(".next")).toContainText("don't stop at 10 on Leg Extension");
+  });
+
+  test("finds the answer on coming back to the page, without a reload", async ({ page }) => {
+    await page.clock.install({ time: now });
+    const { events } = await connect(page, { notes: [OPEN(2)] });
+    await expect(page.locator(".next")).toContainText("has an open set waiting");
+    events.push({ type: "updated", workout: { ...workout(-0.001, "ext", "Leg Extension (Machine)", 14), id: "gym" } });
+    await page.clock.fastForward(60_000);
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(page.locator(".answer")).toContainText("you kept stopping at 10. You had 14.");
+  });
+
+  test("keeps waiting after a hard day, and says so", async ({ page }) => {
+    await connect(page, {
+      notes: [OPEN(2)],
+      more: [{ ...workout(1, "ext", "Leg Extension (Machine)", 8), id: "hard" }],
+    });
+    await expect(page.locator(".next")).toContainText("it ended at 8, before your usual 10");
+    await expect(page.locator(".answer")).toHaveCount(0);
+  });
+
+  test("says that a short log is too short", async ({ page }) => {
+    const few = Array.from({ length: 5 }, (_, i) => workout(3 + 4 * i, "ext", "Leg Extension (Machine)", 10));
+    await connect(page, { only: few });
+    await expect(h1(page)).toHaveText("15 sets so far. Too few to show where you stop.");
+  });
+
+  for (const [press, left] of [
+    ["Yes", 0],
+    ["No", 1],
+  ] as const)
+    test(`asks about the note in Hevy on Disconnect: ${press}`, async ({ page }) => {
+      const { notes } = await connect(page, { notes: [OPEN(2)] });
+      await expect(page.locator(".next")).toContainText("waiting");
+      await page.getByRole("button", { name: "Disconnect" }).click();
+      await page.getByRole("button", { name: press, exact: true }).click();
+      await expect(page.getByText("Example log", { exact: true })).toBeVisible();
+      expect(notes).toHaveLength(left);
+    });
 
   test("forgets everything on Disconnect", async ({ page }) => {
     await connect(page);

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toSession, type Session } from "../core/log";
-import type { PinnedNote } from "../core/open";
+import { isOurs, type PinnedNote } from "../core/open";
 import { EXAMPLE_EQUIPMENT, exampleLog, exampleNotes } from "../example/log";
 import * as hevy from "../hevy/client";
 import { forget, keepLog, lastUser, readLog } from "./keep";
@@ -29,6 +29,8 @@ interface Saved {
   sessions: Session[];
   equipment: Record<string, string>;
 }
+/** Coming back to the page after this long, it looks for new workouts by itself. */
+const STALE = 20_000;
 /** Time between two drawings of a history that is still being read. */
 const REDRAW = 700;
 
@@ -49,6 +51,7 @@ export function useLog() {
       : example(false);
   });
 
+  const checked = useRef(0);
   const load = useCallback(async () => {
     const account = await hevy.account();
     if (!account.connected || !account.username) {
@@ -93,6 +96,7 @@ export function useLog() {
       const sessions = now();
       await keepLog(username, { version: 1, username, synced, unit, sessions, equipment } satisfies Saved);
       setLog((l) => ({ ...l, unit, sessions, equipment, notes, progress: undefined }));
+      checked.current = Date.now();
     } catch {
       setLog((l) => ({ ...l, sessions: now(), progress: undefined, failed: true }));
     }
@@ -100,12 +104,39 @@ export function useLog() {
 
   useEffect(() => void load(), [load]);
 
+  /** Back from the gym: the answer of an open set appears without reloading the page. */
+  useEffect(() => {
+    const back = async () => {
+      if (document.visibilityState !== "visible" || !checked.current || Date.now() - checked.current < STALE) return;
+      checked.current = Date.now();
+      const saved = await readLog<Saved>();
+      if (!saved || saved.username !== lastUser()) return;
+      try {
+        const synced = Date.now();
+        const [{ updated, deleted }, notes] = await Promise.all([hevy.changes(saved.synced), hevy.pinnedNotes()]);
+        const byId = new Map(saved.sessions.map((s) => [s.id, s]));
+        for (const w of updated) byId.set(w.id, toSession(w));
+        for (const id of deleted) byId.delete(id);
+        const sessions = [...byId.values()].sort((a, b) => b.start - a.start);
+        await keepLog(saved.username, { ...saved, synced, sessions } satisfies Saved);
+        setLog((l) => (l.mine ? { ...l, sessions, notes } : l));
+      } catch {
+        // The page keeps what it shows, and looks again next time.
+      }
+    };
+    const listen = () => void back();
+    document.addEventListener("visibilitychange", listen);
+    return () => document.removeEventListener("visibilitychange", listen);
+  }, []);
+
   const readNotes = useCallback(async () => {
     const notes = await hevy.pinnedNotes();
     setLog((l) => ({ ...l, notes }));
   }, []);
-  const leave = async () => {
+  const leave = async (withNotes: boolean) => {
+    checked.current = 0;
     try {
+      if (withNotes) await Promise.allSettled(log.notes.filter(isOurs).map((n) => hevy.unpin(n.id)));
       await hevy.disconnect();
     } finally {
       await forget();

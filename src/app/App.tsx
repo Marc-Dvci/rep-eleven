@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { byChance } from "../core/chance";
-import { stops, toOpen } from "../core/lifts";
-import { answer, found, waiting } from "../core/open";
+import { stops, toOpen, type Stop } from "../core/lifts";
+import { answer, found, tries, waiting } from "../core/open";
 import { allSets, count, habit, LONGEST, ownProof } from "../core/stacks";
 import { Lifts } from "./Lifts";
 import { Answered, ByChance, Pinned, Proposal, Waiting } from "./OpenSet";
@@ -36,7 +36,7 @@ export function App() {
   const proof = useMemo(() => (stop ? ownProof(all, stop) : undefined), [all, stop]);
   const list = useMemo(() => stops(sessions, now), [sessions, now]);
   const opened = useMemo(
-    () => waiting(notes).map((open) => ({ open, answer: answer(open, sessions) })),
+    () => waiting(notes).map((open) => ({ open, answer: answer(open, sessions), short: tries(open, sessions).at(-1) })),
     [notes, sessions],
   );
   const titles = useMemo(
@@ -49,6 +49,9 @@ export function App() {
   const busy = new Set([...opened.map((o) => o.open.template), ...given.map((f) => f.template)]);
   const proposal =
     list.find((s) => s.template === picked && !busy.has(s.template)) ?? toOpen(list, (t) => equipment[t], busy);
+  const next = (from: Stop[], but = busy) => toOpen(from, (t) => equipment[t], but);
+  const another =
+    proposal && (next(list.slice(list.indexOf(proposal) + 1)) ?? next(list, new Set([...busy, proposal.template])));
   const reads = log.progress !== undefined;
   const empty = all.length === 0;
   const title = (template: string) => titles.get(template) ?? "This exercise";
@@ -59,7 +62,7 @@ export function App() {
         <a className="name" href="/">
           Rep Eleven
         </a>
-        <Account log={log} onLeave={() => void leave()} />
+        <Account log={log} pinned={opened.length + given.length} onLeave={(notes) => void leave(notes)} />
       </header>
       <main>
         {log.waiting ? (
@@ -102,7 +105,7 @@ export function App() {
                     ].map((reps) => ({ reps, label: "open set" }))}
                     note={(plate) =>
                       column === undefined
-                        ? `Every working set you logged, by its number of reps. Each plate stands for ${sets(plate)}. ${reads ? `Still reading, ${Math.round((log.progress ?? 0) * 100)}%.` : `${tried ? "The orange one is an open set, with no number to stop at. " : ""}Choose a stack to see which lifts built it.`}`
+                        ? `Every working set you logged, by its number of reps. Each plate stands for ${sets(plate)}. ${reads ? `Still reading, ${Math.round((log.progress ?? 0) * 100)}%.` : `${tried ? "The orange one is an open set, which went on past its usual stop. " : ""}Choose a stack to see which lifts built it.`}`
                         : made(sessions, column, title)
                     }
                   />
@@ -134,6 +137,7 @@ export function App() {
                           key={o.open.note.id}
                           open={o.open}
                           title={title(o.open.template)}
+                          short={o.short}
                           onSaved={readNotes}
                         />
                       ),
@@ -145,6 +149,7 @@ export function App() {
                         unit={unit}
                         connected={log.mine}
                         onSaved={readNotes}
+                        onOther={another && (() => setPicked(another.template))}
                       />
                     )}
                     {!proposal && list.length > 0 && opened.length === 0 && (
@@ -213,20 +218,44 @@ function made(sessions: Log["sessions"], reps: number, title: (template: string)
   return `${what}: ${shown.join(", ")}${top.length > 5 ? `, and ${top.length - 5} more` : ""}.`;
 }
 
-function Account({ log, onLeave }: { log: Log; onLeave: () => void }) {
-  return (
-    <div className="account">
-      <span>{log.mine ? log.username : "Example log"}</span>
-      {log.mine ? (
-        <button className="soft" onClick={onLeave}>
-          Disconnect
-        </button>
-      ) : (
-        log.signIn && (
+interface AccountProps {
+  log: Log;
+  /** Notes of this app that are still in Hevy. */
+  pinned: number;
+  onLeave: (withNotes: boolean) => void;
+}
+function Account({ log, pinned, onLeave }: AccountProps) {
+  const [asks, setAsks] = useState(false);
+  if (!log.mine)
+    return (
+      <div className="account">
+        <span>Example log</span>
+        {log.signIn && (
           <a className="main" href="/auth/login">
             Connect Hevy
           </a>
-        )
+        )}
+      </div>
+    );
+  return (
+    <div className="account">
+      {asks ? (
+        <>
+          <span>{pinned === 1 ? "Take your note off in Hevy too?" : "Take your notes off in Hevy too?"}</span>
+          <button className="soft" onClick={() => onLeave(true)}>
+            Yes
+          </button>
+          <button className="soft" onClick={() => onLeave(false)}>
+            No
+          </button>
+        </>
+      ) : (
+        <>
+          <span>{log.username}</span>
+          <button className="soft" onClick={() => (pinned > 0 ? setAsks(true) : onLeave(false))}>
+            Disconnect
+          </button>
+        </>
       )}
     </div>
   );

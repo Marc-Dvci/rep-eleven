@@ -1,7 +1,17 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { DAY } from "../../src/core/log";
-import { answer, found, isOurs, nextNote, openNote, trueWeight, waiting, type PinnedNote } from "../../src/core/open";
+import {
+  answer,
+  found,
+  isOurs,
+  nextNote,
+  openNote,
+  tries,
+  trueWeight,
+  waiting,
+  type PinnedNote,
+} from "../../src/core/open";
 import { day, NOW, set } from "./make";
 
 const note = (content: string, ago = 5): PinnedNote => ({
@@ -40,9 +50,20 @@ describe("a weight already found", () => {
 
 describe("the answer", () => {
   const [open] = waiting([note(openNote(10))]);
-  it("is the longest working set of the first workout after the note", () => {
+  it("is the last working set of the first workout after the note", () => {
     const log = [day(1, [set(18)]), day(4, [set(20, 15), set(10), set(14)]), day(6, [set(30)])];
     expect(answer(open!, log)).toEqual({ got: 14, kg: 40, start: NOW - 4 * DAY });
+  });
+  it("prefers an earlier set that went further, unless it had less weight", () => {
+    expect(answer(open!, [day(2, [set(16), set(11)])])?.got).toBe(16);
+    expect(answer(open!, [day(2, [set(16, 37.5), set(11)])])?.got).toBe(11);
+  });
+  it("doesn't take a set that ended before the old stop for an answer", () => {
+    const hard = day(4, [set(10), set(8)].reverse().concat(set(8, 42.5)));
+    expect(answer(open!, [hard])).toBeUndefined();
+    expect(tries(open!, [hard])).toEqual([{ got: 8, kg: 42.5, start: hard.start }]);
+    expect(answer(open!, [hard, day(1, [set(10), set(13)])])).toMatchObject({ got: 13 });
+    expect(answer(open!, [day(1, [set(10)])])?.got).toBe(10);
   });
   it("waits while that lift hasn't been done again", () => {
     expect(answer(open!, [day(6, [set(10)]), day(1, [set(12)], "press")])).toBeUndefined();
