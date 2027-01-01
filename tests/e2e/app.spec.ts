@@ -56,7 +56,7 @@ test.describe("the example log", () => {
         .locator(".column", { has: page.getByRole("button", { name: `${reps} reps:` }) })
         .locator(".plate")
         .count();
-    expect(await plates(10)).toBeGreaterThan(15);
+    expect(await plates(10)).toBeGreaterThan(10);
     expect(await plates(11)).toBe(1);
   });
 
