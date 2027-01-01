@@ -1,4 +1,4 @@
-import { FEWEST, LONGEST, others, type Counts } from "../core/stacks";
+import { FEWEST, lean, LONGEST, others, type Counts } from "../core/stacks";
 
 export const KG_PER_LB = 0.45359237;
 export type Unit = "kg" | "lbs";
@@ -34,6 +34,8 @@ export function headline(counts: Counts, habit: number | undefined): string {
   const total = counts.reduce((a, b) => a + b, 0);
   if (total === 0) return "No sets yet. Your first stack starts with your next workout.";
   if (habit === undefined && tooFew(counts)) return `${sets(total)} so far. Too few to show where you stop.`;
+  const leans = lean(counts);
+  if (leans !== undefined) return `Your sets lean towards ${leans}, without stopping there.`;
   if (habit === undefined) return "Your sets don't pile up at one number.";
   const next = counts[habit + 1] ?? 0;
   const passed =
@@ -66,8 +68,12 @@ const list = (all: number[]): string =>
 export function meaning(counts: Counts, habit: number | undefined): string {
   if (habit === undefined && tooFew(counts))
     return `A habit shows once ${FEWEST} sets have ended at the same number. Until then, here is what you have.`;
-  if (habit === undefined)
-    return "All-out sets look like that: they end at 7, 11, 9 or 13, wherever the muscle gives out.";
+  const leans = lean(counts);
+  if (leans !== undefined)
+    return `${sets(counts[leans] ?? 0)} ended at ${leans}, and many others just before or after it. A habit would leave those places almost empty.`;
+  if (habit === undefined) return "All-out sets look like that: they end wherever the muscle gives out.";
+  if (habit === 5)
+    return "Sets of five usually follow a programme, so they say little about you. The list below shows where each of your lifts stops.";
   const usual = AT_THE_LIMIT[habit];
   const next = counts[habit + 1] ?? 0;
   const yours =

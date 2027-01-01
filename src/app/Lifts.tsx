@@ -13,11 +13,13 @@ interface Props {
   onOpen: (template: string | undefined) => void;
   /** The lift proposed above, and how to propose another one. */
   proposed?: string;
+  /** Lifts that already have an open set, waiting or answered. */
+  busy: Set<string>;
   onPropose: (template: string) => void;
 }
 
 /** Every current lift with the rep count it stops at, longest-held first. */
-export function Lifts({ stops, sessions, equipment, unit, open, onOpen, proposed, onPropose }: Props) {
+export function Lifts({ stops, sessions, equipment, unit, open, onOpen, proposed, busy, onPropose }: Props) {
   return (
     <section aria-labelledby="lifts-title">
       <h2 id="lifts-title">Where each lift stops</h2>
@@ -66,14 +68,18 @@ export function Lifts({ stops, sessions, equipment, unit, open, onOpen, proposed
                 ) : (
                   <p>Its sets end anywhere {range(counts)}, so there is no stop to go past.</p>
                 )}
-                {fixed && canOpen(s.title, equipment[s.template]) && s.reps < LONGEST && proposed !== s.template && (
-                  <button className="soft" onClick={() => onPropose(s.template)}>
-                    Open a set on this one instead
-                  </button>
-                )}
+                {fixed &&
+                  canOpen(s.title, equipment[s.template]) &&
+                  s.reps < LONGEST &&
+                  proposed !== s.template &&
+                  !busy.has(s.template) && (
+                    <button className="soft" onClick={() => onPropose(s.template)}>
+                      Open a set on this one instead
+                    </button>
+                  )}
                 {fixed && !canOpen(s.title, equipment[s.template]) && (
                   <p className="quiet">
-                    Open sets are for machines, cables and dumbbells, where you can let go at any rep.
+                    Open sets are for lifts where you can let go at any rep: most machines, cables and light dumbbells.
                   </p>
                 )}
               </div>

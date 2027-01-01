@@ -71,6 +71,11 @@ describe("the lift to open", () => {
     ["Romanian Deadlift (Dumbbell)", "dumbbell", false],
     ["Dumbbell Step Up", "dumbbell", false],
     ["My own exercise", undefined, false],
+    ["Leg Press (Machine)", "machine", false],
+    ["Bench Press (Dumbbell)", "dumbbell", false],
+    ["Shoulder Press (Dumbbell)", "dumbbell", false],
+    ["Chest Press (Machine)", "machine", true],
+    ["Lateral Raise (Dumbbell)", "dumbbell", true],
   ])("%s on %s: %s", (title, equipment, yes) => expect(canOpen(title, equipment)).toBe(yes));
 
   const held = (n: number, template: string, reps = 10) => times(n, (i) => day(1 + i, three(reps), template, template));

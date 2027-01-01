@@ -70,6 +70,7 @@ export function App() {
         ) : (
           <>
             <div className="top">
+              {!log.mine && <p className="when">The log of an example lifter</p>}
               <h1 aria-live="polite">
                 {reads && empty
                   ? `Reading your history, ${Math.round((log.progress ?? 0) * 100)}%`
@@ -103,9 +104,9 @@ export function App() {
                       ...opened.flatMap((o) => (o.answer ? [o.answer.got] : [])),
                       ...given.map((f) => f.got),
                     ].map((reps) => ({ reps, label: "open set" }))}
-                    note={(plate) =>
+                    note={(plate, from, to) =>
                       column === undefined
-                        ? `Every working set you logged, by its number of reps. Each plate stands for ${sets(plate)}. ${reads ? `Still reading, ${Math.round((log.progress ?? 0) * 100)}%.` : `${tried ? "The orange one is an open set, which went on past its usual stop. " : ""}`}`
+                        ? `Every working set you logged, by its number of reps${from > 1 ? `, from ${from} to ${to}` : ""}. Each plate stands for ${sets(plate)}. ${reads ? `Still reading, ${Math.round((log.progress ?? 0) * 100)}%.` : `${tried ? "The orange one is an open set, which went on past its usual stop. " : ""}`}`
                         : made(sessions, column, title)
                     }
                   />
@@ -173,6 +174,7 @@ export function App() {
                     open={row}
                     onOpen={setRow}
                     proposed={proposal?.template}
+                    busy={busy}
                     onPropose={(t) => {
                       setPicked(t);
                       document.querySelector(".sets")?.scrollIntoView({ block: "center" });

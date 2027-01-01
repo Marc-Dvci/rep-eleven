@@ -74,7 +74,7 @@ npm start              # http://localhost:8787
 
 | Kind | Tests | What they cover |
 |---|---|---|
-| Unit | 60 | The stacks, the habit against published sets, the set by chance, the lift to open, the note, the answer, the next weight, the words |
+| Unit | 71 | The stacks, the habit against published sets, the set by chance, the lift to open, the note, the answer, the next weight, the words |
 | Integration | 23 | Sign-in, the encrypted session, the short list of Hevy calls the server passes on |
 | Browser | 30 | The built page at five sizes, the whole path from the note to the answer, a ten-year history, axe-core accessibility rules |
 

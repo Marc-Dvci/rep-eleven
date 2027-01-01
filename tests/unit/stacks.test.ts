@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import published from "../../data/published.json";
-import { allSets, atLimit, count, habit, HABIT, height, LONGEST, ownProof } from "../../src/core/stacks";
+import { allSets, atLimit, count, habit, HABIT, height, lean, LONGEST, others, ownProof } from "../../src/core/stacks";
 import { day, set, times } from "./make";
 
 describe("the stacks", () => {
@@ -24,6 +24,18 @@ describe("the stacks", () => {
 describe("a habit", () => {
   const log = (entries: Record<number, number>) =>
     count(Object.entries(entries).flatMap(([reps, n]) => times(n, () => set(Number(reps)))));
+  it("isn't the top of a log that is spread evenly, only because nothing comes after it", () => {
+    const spread = log({ 6: 25, 7: 28, 8: 30, 9: 27, 10: 31, 11: 28, 12: 29, 13: 43 });
+    expect(habit(spread)).toBeUndefined();
+    expect(others(spread, undefined)).toEqual([]);
+    expect(lean(spread)).toBeUndefined();
+  });
+  it("is told from a lean, which has many sets on both sides", () => {
+    const leaning = log({ 8: 60, 9: 90, 10: 252, 11: 80, 12: 70 });
+    expect(habit(leaning)).toBeUndefined();
+    expect(lean(leaning)).toBe(10);
+    expect(lean(log({ 9: 20, 10: 200, 11: 10 })), "a habit is more than a lean").toBeUndefined();
+  });
   it("is the tallest stack that stands three times above its neighbours", () => {
     expect(habit(log({ 9: 20, 10: 200, 11: 10, 12: 90 }))).toBe(10);
     expect(habit(log({ 7: 5, 8: 60, 9: 5, 12: 150, 13: 2 }))).toBe(12);
@@ -57,6 +69,16 @@ describe("the lifter's own proof", () => {
     });
     expect(ownProof([...limit.slice(3), ...others], 10)).toBeUndefined();
     expect(ownProof([...limit, ...others.slice(11)], 10)).toBeUndefined();
+  });
+  it("stays silent when the lifter's own sets don't show it", () => {
+    const none = times(40, () => set(6, 40, { type: "failure" }));
+    const plain = [...times(112, () => set(10)), ...times(23, () => set(11))];
+    expect(ownProof([...none, ...plain], 10), "no all-out set got that far").toBeUndefined();
+    const same = [
+      ...times(40, () => set(10, 40, { type: "failure" })),
+      ...times(1, () => set(11, 40, { type: "failure" })),
+    ];
+    expect(ownProof([...same, ...plain], 10), "the all-out sets end there more often").toBeUndefined();
   });
   it("takes RPE 9.5 as the limit, and 9 as a rep in reserve", () => {
     expect([9, 9.5, 10].map((rpe) => atLimit(set(8, 40, { rpe })))).toEqual([false, true, true]);

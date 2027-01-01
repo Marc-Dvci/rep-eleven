@@ -31,19 +31,31 @@ export const FEWEST = 20;
 /** Below five reps, the plan decides: nobody logs a six when the programme says five heavy ones. */
 const LOWEST = 5;
 
-/** The rep count where sets stop by habit: the tallest stack that stands out. Nothing when the log has none. */
-export function habit(counts: Counts, fewest = FEWEST): number | undefined {
+/** A stack that stands out on both sides. The longest sets of a spread log have nothing after them, and that alone makes no habit. */
+const standsOut = (counts: Counts, n: number, fewest: number, over: number): boolean => {
+  const c = counts[n] ?? 0;
+  return c >= fewest && height(counts, n) >= over && c >= 1.5 * (counts[n - 1] ?? 0) && c >= 1.5 * (counts[n + 1] ?? 0);
+};
+
+const tallest = (counts: Counts, fewest: number, over: number): number | undefined => {
   let found: number | undefined;
   for (let n = LOWEST; n < LONGEST; n++)
-    if ((counts[n] ?? 0) >= fewest && height(counts, n) >= HABIT && (counts[n] ?? 0) > (counts[found ?? 0] ?? 0))
-      found = n;
+    if (standsOut(counts, n, fewest, over) && (counts[n] ?? 0) > (counts[found ?? 0] ?? 0)) found = n;
   return found;
-}
+};
+
+/** The rep count where sets stop by habit: the tallest stack that stands out. Nothing when the log has none. */
+export const habit = (counts: Counts, fewest = FEWEST): number | undefined => tallest(counts, fewest, HABIT);
+
+/** Less than a habit, and too much to call the log level: twice its neighbours. */
+const LEAN = 2;
+export const lean = (counts: Counts): number | undefined =>
+  habit(counts) === undefined ? tallest(counts, FEWEST, LEAN) : undefined;
 
 /** Every other rep count that stands out like the habit does, in order. */
 export const others = (counts: Counts, main: number | undefined): number[] =>
   counts.flatMap((c, n) =>
-    n >= LOWEST && n < LONGEST && n !== main && c >= FEWEST && height(counts, n) >= HABIT ? [n] : [],
+    n >= LOWEST && n < LONGEST && n !== main && c > 0 && standsOut(counts, n, FEWEST, HABIT) ? [n] : [],
   );
 
 /** Whether the lifter said that the set went to the limit. */
@@ -63,5 +75,8 @@ export function ownProof(sets: LoggedSet[], reps: number): OwnProof | undefined 
   });
   const limit = side(sets.filter(atLimit));
   const others = side(sets.filter((s) => !atLimit(s)));
-  return limit.sets >= 30 && others.sets >= 30 ? { limit, others } : undefined;
+  const share = ({ at, next }: OwnProof["limit"]) => at / (at + next);
+  // Shown only when it does show something: fewer of the all-out sets end at the habit, of those that reached it.
+  const shows = limit.at + limit.next >= 5 && share(limit) < share(others);
+  return limit.sets >= 30 && others.sets >= 30 && shows ? { limit, others } : undefined;
 }

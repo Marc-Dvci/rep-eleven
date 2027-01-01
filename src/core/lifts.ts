@@ -97,8 +97,9 @@ export function stops(sessions: Session[], now: number): Stop[] {
 
 /** Equipment on which a last set can end alone: the weight can be put down at any point. */
 const SAFE = new Set(["machine", "dumbbell"]);
-/** Lifts whose form gives way before the muscle does, whatever the equipment. */
-const NOT_ALONE = /deadlift|squat|good morning|clean|snatch|swing|thruster|lunge|step.?up/i;
+/** Lifts whose form gives way before the muscle does, and those that end with the weight above the lifter. */
+const NOT_ALONE =
+  /deadlift|squat|good morning|clean|snatch|swing|thruster|lunge|step.?up|leg press|overhead press|shoulder press|arnold|(bench|floor) press.*dumbbell/i;
 export const canOpen = (title: string, equipment: string | undefined): boolean =>
   SAFE.has(equipment ?? "") && !NOT_ALONE.test(title);
 

@@ -15,7 +15,7 @@
     "sets": 10866,
     "counts": [20, 28, 190, 453, 1053, 1559, 1580, 1455, 977, 1092, 508, 988, 314, 221, 169, 78, 26, 45, 15, 95]
   },
-  "weightCheck": { "pairs": 675, "people": 10, "within10": 71, "tooHeavy": 3 },
+  "weightCheck": { "pairs": 675, "people": 10, "percentWithin10": 71, "percentTooHeavy": 3 },
   "perNext": {
     "8": { "limit": 1.5, "others": 3.2 },
     "10": { "limit": 2.4, "others": 13.3 },

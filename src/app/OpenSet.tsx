@@ -107,7 +107,7 @@ export function ByChance({ chance, unit }: { chance: Chance; unit: Unit }) {
 interface WaitingProps {
   open: Opened;
   title: string;
-  /** The latest workout with the lift since the note, when it ended before the old stop. */
+  /** The latest workout with the lift since the note, when it gave no answer. */
   short?: Answer;
   onSaved: () => Promise<void>;
 }
@@ -120,7 +120,9 @@ export function Waiting({ open, title, short, onSaved }: WaitingProps) {
       <h2>{plain(title)} has an open set waiting</h2>
       <p>
         {short
-          ? `On ${day(short.start)} it ended at ${short.got}, before your usual ${open.reps}. That was a hard day and no answer, so the note stays on for the next one.`
+          ? short.got === open.reps
+            ? `On ${day(short.start)} it ended at ${open.reps} again. That was either your limit or the old habit, and only you know which. The note stays on for the next one, unless you take it off.`
+            : `On ${day(short.start)} it ended at ${short.got}, before your usual ${open.reps}. That was a hard day and no answer, so the note stays on for the next one.`
           : `The note is on the exercise in Hevy since ${day(open.since)}. The answer appears here after your next workout with it.`}
       </p>
       <button className="soft" onClick={() => void remove()}>
@@ -192,14 +194,11 @@ export function Answered({ open, answer, title, unit, equipment, connected, onSa
     <section className="answer" aria-labelledby={`answer-${open.note.id}`}>
       <p className="when">Your last open set</p>
       <h2 id={`answer-${open.note.id}`}>
-        {left > 0
-          ? `${plain(title)}: you kept stopping at ${reps}. You had ${answer.got}.`
-          : `${plain(title)}: ${answer.got} was all there was.`}
+        {plain(title)}: you kept stopping at {reps}. You had {answer.got}.
       </h2>
       <p>
-        {left > 0
-          ? `On ${day(answer.start)}, your open set went ${left} ${left === 1 ? "rep" : "reps"} past the usual stop at ${weight(answer.kg, unit)}.`
-          : `Your open set of ${day(answer.start)} ended at ${answer.got} with ${weight(answer.kg, unit)}, so your usual stop was the limit that day.`}{" "}
+        On {day(answer.start)}, your open set went {left} {left === 1 ? "rep" : "reps"} past the usual stop at{" "}
+        {weight(answer.kg, unit)}.{" "}
         {heavier && (
           <>
             For a {reps} that really ends at {reps}, load <b>{weight(next, unit)}</b>.

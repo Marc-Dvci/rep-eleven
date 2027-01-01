@@ -90,7 +90,7 @@ test.describe("the example log", () => {
     await page.getByRole("button", { name: "Open a set on this one instead" }).click();
     await expect(page.locator(".next")).toContainText("Next time, don't stop at 12 on Chest Fly");
     await page.locator(".lift-row", { hasText: "Bench Press (Barbell)" }).click();
-    await expect(page.locator(".detail")).toContainText("Open sets are for machines, cables and dumbbells");
+    await expect(page.locator(".detail")).toContainText("Open sets are for lifts where you can let go at any rep");
   });
 
   test("lists the lift that goes to the limit as one without a stop", async ({ page }) => {

@@ -69,10 +69,11 @@ export interface Answer {
 
 /**
  * The set the note asked for: the last working set of a workout, or one before it that went further with no less weight. The first
- * workout after the note that gets as far as the old stop gives the answer. One that ends before it was a hard day, and says nothing.
+ * workout after the note that goes past the old stop gives the answer. One that ends at it may be the limit or the old habit, and one that
+ * ends before it was a hard day: neither says anything.
  */
 export function answer(open: Opened, sessions: Session[]): Answer | undefined {
-  return tries(open, sessions).find((t) => t.got >= open.reps);
+  return tries(open, sessions).find((t) => t.got > open.reps);
 }
 
 /** What the open set gave in each workout since the note, the first one first. */

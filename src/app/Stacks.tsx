@@ -15,7 +15,7 @@ interface Props {
   opened?: OpenedSet[];
   tall?: boolean;
   /** The line under the stacks, given the number of sets in one plate. */
-  note?: (plate: number) => string;
+  note?: (plate: number, from: number, to: number) => string;
 }
 
 /** Sets in one plate, so that the tallest stack stays a stack and not a wall. */
@@ -40,7 +40,7 @@ export function Stacks({ counts, habit, chosen, onChoose, opened = [], tall = tr
   const last = narrow ? Math.min(LONGEST, first + 10) : LONGEST;
   const columns = Array.from({ length: last - first + 1 }, (_, i) => first + i);
   const tallest = Math.max(1, ...columns.map((n) => counts[n] ?? 0));
-  const room = tall ? (narrow ? 230 : innerHeight < 860 ? 214 : 262) : 150;
+  const room = tall ? (narrow ? 230 : innerHeight < 860 ? 186 : 262) : 150;
   const pitch = tall ? 9 : 7;
   const per = plateSize(tallest, Math.floor((room - 34) / pitch));
   const cell = width / columns.length;
@@ -137,7 +137,7 @@ export function Stacks({ counts, habit, chosen, onChoose, opened = [], tall = tr
           })}
         </svg>
       )}
-      {note && <figcaption>{width > 0 ? note(per) : ""}</figcaption>}
+      {note && <figcaption>{width > 0 ? note(per, first, last) : ""}</figcaption>}
     </div>
   );
 }

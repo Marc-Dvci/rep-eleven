@@ -63,7 +63,12 @@ describe("the answer", () => {
     expect(answer(open!, [hard])).toBeUndefined();
     expect(tries(open!, [hard])).toEqual([{ got: 8, kg: 42.5, start: hard.start }]);
     expect(answer(open!, [hard, day(1, [set(10), set(13)])])).toMatchObject({ got: 13 });
-    expect(answer(open!, [day(1, [set(10)])])?.got).toBe(10);
+  });
+  it("doesn't take the old number for an answer, in a workout like any other or a tired one", () => {
+    expect(answer(open!, [day(1, [set(10), set(10), set(10)])])).toBeUndefined();
+    expect(answer(open!, [day(1, [set(10), set(10), set(9)])])).toBeUndefined();
+    expect(tries(open!, [day(1, [set(10), set(10), set(10)])]).at(-1)?.got).toBe(10);
+    expect(answer(open!, [day(4, [set(10), set(10)]), day(1, [set(10), set(15)])])).toMatchObject({ got: 15 });
   });
   it("waits while that lift hasn't been done again", () => {
     expect(answer(open!, [day(6, [set(10)]), day(1, [set(12)], "press")])).toBeUndefined();

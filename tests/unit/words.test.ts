@@ -22,6 +22,16 @@ describe("the words on the page", () => {
     expect(meaning(counts(19, 4), undefined)).toContain("once 20 sets have ended at the same number");
     expect(meaning(counts(10, 9), 15)).toContain("your 15s look planned");
   });
+  it("speak of a lean when many sets end beside the tallest stack", () => {
+    const leaning = count([8, 9, 10, 11, 12].flatMap((reps, i) => times([60, 90, 252, 80, 70][i]!, () => set(reps))));
+    expect(headline(leaning, undefined)).toBe("Your sets lean towards 10, without stopping there.");
+    expect(meaning(leaning, undefined)).toContain("252 sets ended at 10, and many others just before or after it.");
+  });
+  it("don't read anything into sets of five, which follow a programme", () => {
+    const fives = count(times(170, () => set(5)));
+    expect(meaning(fives, 5)).toContain("Sets of five usually follow a programme");
+    expect(meaning(fives, 5)).not.toContain("planned");
+  });
   it("name the other towers too", () => {
     const three = count([10, 12, 15].flatMap((reps) => times(40, () => set(reps))));
     expect(meaning(three, 10)).toContain("So your 10s look planned, and your 12s and 15s too.");
