@@ -9,9 +9,42 @@ import { day, left, load, plain, sets, step, weight, workouts, type Unit } from 
 type State = { at: "idle" | "preview" | "saving" | "done" } | { at: "failed" };
 const FAILED = "Hevy didn't save it. Nothing has changed there.";
 
+/** Reps past the stop that an open set may give, to show beforehand what they would mean. */
+const PAST = [2, 5, 8];
+/** The decision behind each answer, before there is one: the same rule as in `Answered`. */
+function Means({ stop, unit, equipment }: { stop: Stop; unit: Unit; equipment: string | undefined }) {
+  const help = assisted(stop.title);
+  const plate = step(unit, equipment, stop.to);
+  return (
+    <dl className="means" aria-label="What each answer would mean">
+      {PAST.map((more) => {
+        const got = stop.reps + more;
+        const { how, kg } = nextFor(stop.title, stop.to, got, stop.reps, plate);
+        return (
+          <div key={more}>
+            <dt>If you get {got}</dt>
+            <dd>
+              {how === "stay"
+                ? `stay at ${weight(kg, unit)}`
+                : how === "harder"
+                  ? `hold ${weight(kg, unit)}`
+                  : how === "help"
+                    ? `take ${load(kg, unit, help)}`
+                    : `load ${weight(kg, unit)}`}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+
 interface ProposalProps {
   stop: Stop;
   unit: Unit;
+  equipment: string | undefined;
+  /** The note is in Hevy. */
+  onPinned: () => void;
   connected: boolean;
   onSaved: () => Promise<void>;
   /** Proposes another lift instead, when there is one. */
@@ -34,13 +67,14 @@ function why(stop: Stop, unit: Unit): string {
 }
 
 /** One lift whose last set should have no number to stop at, and the note that says so in Hevy. */
-export function Proposal({ stop, unit, connected, onSaved, onOther, said }: ProposalProps) {
+export function Proposal({ stop, unit, equipment, connected, onPinned, onSaved, onOther, said }: ProposalProps) {
   const [state, setState] = useState<State>({ at: "idle" });
   const save = async () => {
     setState({ at: "saving" });
     try {
       await pin(stop.template, openNote(stop.reps));
       setState({ at: "done" });
+      onPinned();
       await onSaved();
     } catch {
       setState({ at: "failed" });
@@ -57,6 +91,7 @@ export function Proposal({ stop, unit, connected, onSaved, onOther, said }: Prop
         {said !== undefined && `You rated these sets RPE ${10 - said}: ${left(said)} left, by your own count. `}
         Keep going on your last set, just once, to see how many {said === undefined ? "more you have" : "there are"}.
       </p>
+      <Means stop={stop} unit={unit} equipment={equipment} />
       {state.at === "idle" && (
         <div className="actions">
           {connected ? (
@@ -75,12 +110,7 @@ export function Proposal({ stop, unit, connected, onSaved, onOther, said }: Prop
           )}
         </div>
       )}
-      {connected && state.at === "idle" && (
-        <p className="asks">
-          The answer comes here after that workout. In the example log, a leg curl that always stopped at 10 reached 15,
-          so its 40&nbsp;kg became 45.
-        </p>
-      )}
+      {connected && state.at === "idle" && <p className="asks">The answer comes here after that workout.</p>}
       {!connected && (
         <p className="asks">
           Rep Eleven reads your workouts, and pins a note only when you press Pin. Your log stays in this browser. Hevy
@@ -188,27 +218,50 @@ export function ByChance({ chance, unit }: { chance: Chance; unit: Unit }) {
 interface WaitingProps {
   open: Opened;
   title: string;
+  /** It has just been pinned on this page. */
+  fresh: boolean;
+  /** Opens a set on another lift as well, when there is one. */
+  onMore?: () => void;
   /** The latest workout with the lift since the note, when it gave no answer. */
   short?: Answer;
   onSaved: () => Promise<void>;
 }
 /** An open set pinned in Hevy, before the workout that answers it. */
-export function Waiting({ open, title, short, onSaved }: WaitingProps) {
+export function Waiting({ open, title, short, fresh, onMore, onSaved }: WaitingProps) {
   const [failed, setFailed] = useState(false);
   const remove = () => unpin(open.note.id).then(onSaved, () => setFailed(true));
   return (
     <section className="next" aria-label={`Open set on ${title}`}>
+      {fresh && (
+        <p className="when" role="status">
+          Pinned in Hevy
+        </p>
+      )}
       <h2>{plain(title)} has an open set waiting</h2>
       <p>
-        {short
-          ? short.got === open.reps
-            ? `On ${day(short.start)} it ended at ${open.reps} again. That was either your limit or the old habit, and only you know which. The note stays on for the next one, unless you take it off.`
-            : `On ${day(short.start)} it ended at ${short.got}, before your usual ${open.reps}. That was a hard day and no answer, so the note stays on for the next one.`
-          : `The note is on the exercise in Hevy since ${day(open.since)}. The answer appears here after your next workout with it.`}
+        {fresh
+          ? "Hevy shows the note when you get to this exercise. Log the reps you got, then come back: the answer will be here."
+          : short
+            ? short.got === open.reps
+              ? `On ${day(short.start)} it ended at ${open.reps} again. That was either your limit or the old habit, and only you know which. The note stays on for the next one, unless you take it off.`
+              : `On ${day(short.start)} it ended at ${short.got}, before your usual ${open.reps}. That was a hard day and no answer, so the note stays on for the next one.`
+            : `The note is on the exercise in Hevy since ${day(open.since)}. The answer appears here after your next workout with it.`}
       </p>
-      <button className="soft" onClick={() => void remove()}>
-        Take the note off
-      </button>
+      <div className="actions">
+        {fresh && (
+          <a className="main" href="https://hevy.com/routines" target="_blank" rel="noreferrer">
+            Open Hevy
+          </a>
+        )}
+        <button className="soft" onClick={() => void remove()}>
+          Take the note off
+        </button>
+        {onMore && (
+          <button className="soft" onClick={onMore}>
+            Open another lift too
+          </button>
+        )}
+      </div>
       {failed && <p role="alert">{FAILED}</p>}
     </section>
   );

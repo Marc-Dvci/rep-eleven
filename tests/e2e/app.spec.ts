@@ -265,6 +265,10 @@ test.describe("a connected account", () => {
     expect(notes).toHaveLength(0);
     await page.getByRole("button", { name: "Pin it in Hevy" }).click();
     await expect(page.getByRole("heading", { name: "Leg Extension has an open set waiting" })).toBeVisible();
+    await expect(page.getByRole("status")).toHaveText("Pinned in Hevy");
+    await expect(page.locator(".next")).toContainText("Log the reps you got, then come back");
+    await expect(page.getByRole("link", { name: "Open Hevy" })).toHaveAttribute("href", "https://hevy.com/routines");
+    await expect(page.locator(".next"), "one open set at a time").toHaveCount(1);
     expect(notes).toMatchObject([{ exercise_template_id: "ext" }]);
     await page.getByRole("button", { name: "Take the note off" }).click();
     await expect(page.locator(".next")).toContainText("don't stop at 10 on Leg Extension");
@@ -293,6 +297,20 @@ test.describe("a connected account", () => {
     await expect(page.locator(".plate.open")).toHaveCount(1);
     await expect(page.locator(".next")).toHaveCount(0);
     expect(notes[0]!.content).toBe("True set (Rep Eleven): 45 kg for 10. You did 16 at 40 kg.");
+  });
+
+  test("shows what each answer would mean before the workout", async ({ page }) => {
+    await connect(page);
+    await expect(page.locator(".means dt")).toHaveText(["If you get 12", "If you get 15", "If you get 18"]);
+    await expect(page.locator(".means dd")).toHaveText(["stay at 40\u00a0kg", "load 45\u00a0kg", "load 47.5\u00a0kg"]);
+  });
+
+  test("opens a second lift only when asked", async ({ page }) => {
+    const row = Array.from({ length: 8 }, (_, i) => workout(2 + 3 * i, "row", "Seated Row (Machine)", 12));
+    await connect(page, { more: row, notes: [OPEN(1)] });
+    await expect(page.locator(".next")).toHaveCount(1);
+    await page.getByRole("button", { name: "Open another lift too" }).click();
+    await expect(page.locator(".next").nth(1)).toContainText("don't stop at 12 on Seated Row");
   });
 
   test("asks for less help, not more, after an assisted lift", async ({ page }) => {

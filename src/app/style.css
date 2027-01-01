@@ -272,12 +272,35 @@ figcaption {
   margin-bottom: calc(-1 * var(--space-2));
   color: var(--muted);
 }
+.when[role="status"] {
+  font-weight: 600;
+  color: var(--ink);
+}
+.when[role="status"]::before {
+  content: "✓" / "";
+  margin-right: var(--space-2);
+}
 .answer,
 .next {
   display: grid;
   align-content: start;
   justify-items: start;
   gap: var(--space-3);
+}
+/* What three answers would mean, side by side. */
+.means {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: var(--space-2) var(--space-6);
+  margin: 0;
+}
+.means dt {
+  font-size: var(--text-small);
+  color: var(--muted);
+}
+.means dd {
+  margin: 0;
+  font-weight: 600;
 }
 .preview {
   display: flex;

@@ -50,13 +50,14 @@ export function headline(counts: Counts, habit: number | undefined): string {
 }
 
 /**
- * How all-out sets end in the logs people have published, for the median person (data/published.json): 1.5 eights for each nine,
- * 2.4 tens for each eleven, 3 twelves for each thirteen.
+ * How all-out sets end in the logs people have published, for the median person (data/published.json): three 8s for two 9s, five 10s for two 11s,
+ * and three 12s for one 13. So this is the share that goes one rep further, among the sets that end at either number.
  */
-const AT_THE_LIMIT: Record<number, string> = {
-  8: "two 9s for every three 8s",
-  10: "two 11s for every five 10s",
-  12: "one 13 for every three 12s",
+const GO_ON: Record<number, number> = { 8: 2 / 5, 10: 2 / 7, 12: 1 / 4 };
+/** A count in two figures, because it is an estimate. */
+const roughly = (n: number): string => {
+  const unit = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, n))) - 1);
+  return (Math.round(n / unit) * unit).toLocaleString("en-GB");
 };
 
 /** These words lead to the figures behind the sentence. */
@@ -84,15 +85,13 @@ export function meaning(counts: Counts, habit: number | undefined, said?: number
   }
   if (habit === 5)
     return "Sets of five usually follow a programme, so they say little about you. The list below shows where each of your lifts stops.";
-  const usual = AT_THE_LIMIT[habit];
   const next = counts[habit + 1] ?? 0;
-  const yours =
-    next === 0 ? `not one ${habit + 1}` : `one ${habit + 1} for every ${Math.round((counts[habit] ?? 0) / next)}`;
-  const compared = usual
-    ? `In ${LINK}, all-out sets show ${usual}. Yours show ${yours}.`
-    : "When a set goes all out, it ends wherever the muscle gives out.";
-  const too = others(counts, habit);
-  return `${compared} So your ${habit}s look planned${too.length > 0 ? `, and your ${list(too.slice(0, 3))} too` : ""}. Some may also be boxes ticked with last time's number in them, because Hevy fills it in. ${said === undefined ? "The log can't say how many reps you had left." : `By your own RPE, you had ${left(said)} left. An open set checks that.`}`;
+  const would = ((counts[habit] ?? 0) + next) * (GO_ON[habit] ?? 0);
+  const why =
+    next < would / 2
+      ? `If your muscles had ended these sets, about ${roughly(would)} would have stopped at ${habit + 1}, judging by all-out sets in ${LINK}. So something else ended most of them: the plan, or a box ticked with last time's number.`
+      : `When a set goes all out, it ends wherever the muscle gives out. So your ${habit}s look planned, or ticked with last time's number.`;
+  return `${why} ${said === undefined ? "The log can't say how many reps you had left." : `By your own RPE, you had ${left(said)} left. An open set checks that.`}`;
 }
 
 const COUNT = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];

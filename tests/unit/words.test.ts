@@ -16,8 +16,10 @@ describe("the words on the page", () => {
     expect(headline(count([]), undefined)).toContain("No sets yet");
   });
   it("compare them with sets at the limit, as published logs show them", () => {
-    expect(meaning(counts(380, 20), 10)).toContain("two 11s for every five 10s. Yours show one 11 for every 19.");
-    expect(meaning(counts(380, 0), 10)).toContain("Yours show not one 11.");
+    // Two in seven of the sets that end at 10 or 11: 400 here, 1,528 in the example.
+    expect(meaning(counts(380, 20), 10)).toContain("about 110 would have stopped at 11, judging by all-out sets in");
+    expect(meaning(counts(1485, 43), 10)).toContain("about 440 would have stopped at 11");
+    expect(meaning(counts(380, 20), 10)).toContain("the plan, or a box ticked with last time's number.");
     expect(meaning(counts(380, 0), 10)).toContain("The log can't say how many reps you had left.");
     expect(meaning(counts(380, 0), 10, 2.5)).toMatch(
       /By your own RPE, you had two or three reps left\. An open set checks that\.$/,
@@ -42,10 +44,12 @@ describe("the words on the page", () => {
     expect(meaning(fives, 5)).toContain("Sets of five usually follow a programme");
     expect(meaning(fives, 5)).not.toContain("planned");
   });
-  it("name the other towers too", () => {
-    const three = count([10, 12, 15].flatMap((reps) => times(40, () => set(reps))));
-    expect(meaning(three, 10)).toContain("So your 10s look planned, and your 12s and 15s too.");
-    expect(meaning(counts(380, 20), 10)).toContain("So your 10s look planned. Some may also be boxes ticked");
+  it("don't count missing 11s when there are nearly as many as at the limit", () => {
+    expect(meaning(counts(100, 30), 10)).toContain("So your 10s look planned, or ticked with last time's number.");
+    expect(meaning(counts(100, 30), 10)).not.toContain("would have stopped");
+  });
+  it("stay short enough to read at a glance", () => {
+    for (const habit of [8, 10, 12, 15]) expect(meaning(counts(1485, 43), habit).length).toBeLessThan(290);
   });
   it("never say how many reps were left", () => {
     for (const habit of [10, 15])

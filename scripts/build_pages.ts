@@ -99,6 +99,7 @@ ${Object.entries(d.perNext)
   .join("\n")}
         </tbody>
       </table></div>
+      <p>The number under your headline comes from here. At the limit there are about two 11s for every five 10s, so of the sets that end at 10 or 11, two in seven would be 11s.</p>
       <h2>What Rep Eleven concludes from your log</h2>
       <p>Warm-ups are left out, marked or not: a set counts as work from 90% of the day's heaviest weight for that lift. A rep count is called a habit when at least 20 sets end there, a tenth of the log or more, and it stands three times above the counts beside it, and half as high again as each of them. Published sets at the limit stay below that at every round number.</p>
       <p>A habit is a fact about when you stop. It doesn't say how many reps were left. I tried to compute that number from the log and tested it on lifters who had marked their hardest sets: repeating what they did in their last three workouts was 1.8 reps off on average, and the best formula was 2.1 off. So Rep Eleven never guesses it. It proposes one set with no number to stop at, and that set answers.</p>

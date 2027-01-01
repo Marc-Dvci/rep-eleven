@@ -28,6 +28,8 @@ export function App() {
   const [column, setColumn] = useState<number>();
   const [row, setRow] = useState<string>();
   const [picked, setPicked] = useState<string>();
+  const [fresh, setFresh] = useState<string>();
+  const [more, setMore] = useState(false);
 
   const { sessions, notes, equipment, unit } = log;
   const all = useMemo(() => allSets(sessions), [sessions]);
@@ -47,8 +49,11 @@ export function App() {
   const tried = given.length > 0 || opened.some((o) => o.answer);
   const chance = useMemo(() => (tried ? undefined : byChance(sessions, now)), [tried, sessions, now]);
   const busy = new Set([...opened.map((o) => o.open.template), ...given.map((f) => f.template)]);
-  const proposal =
+  // One open set at a time is enough, unless the lifter asks for another.
+  const waits = opened.some((o) => !o.answer) && !more && !picked;
+  const candidate =
     list.find((s) => s.template === picked && !busy.has(s.template)) ?? toOpen(list, (t) => equipment[t], busy);
+  const proposal = waits ? undefined : candidate;
   const next = (from: Stop[], but = busy) => toOpen(from, (t) => equipment[t], but);
   const another =
     proposal && (next(list.slice(list.indexOf(proposal) + 1)) ?? next(list, new Set([...busy, proposal.template])));
@@ -164,6 +169,8 @@ export function App() {
                           open={o.open}
                           title={title(o.open.template)}
                           short={o.short}
+                          fresh={fresh === o.open.template}
+                          onMore={waits && candidate ? () => setMore(true) : undefined}
                           onSaved={readNotes}
                         />
                       ),
@@ -173,7 +180,13 @@ export function App() {
                         key={proposal.template}
                         stop={proposal}
                         unit={unit}
+                        equipment={equipment[proposal.template]}
                         connected={log.mine}
+                        onPinned={() => {
+                          setFresh(proposal.template);
+                          setMore(false);
+                          setPicked(undefined);
+                        }}
                         onSaved={readNotes}
                         onOther={another && (() => setPicked(another.template))}
                         said={said(proposal.template, proposal.reps)}
