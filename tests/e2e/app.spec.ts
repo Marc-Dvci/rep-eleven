@@ -307,8 +307,26 @@ test.describe("a connected account", () => {
       ],
     });
     await connect(page, { only: Array.from({ length: 8 }, (_, i) => press(1 + 4 * i)) });
-    await expect(page.locator(".sets")).toContainText("so there is no set to open");
-    await expect(page.locator(".next")).toHaveCount(0);
+    await expect(page.locator(".next h2")).toHaveText("No set to open: yours already end at different numbers");
+    await expect(page.getByRole("button", { name: "Open a set", exact: true })).toHaveCount(0);
+  });
+
+  test("ends on a next step for a log that has only begun", async ({ page }) => {
+    await connect(page, { only: [1, 4].map((ago) => workout(ago, "ext", "Leg Extension (Machine)", 10)) });
+    await expect(page.locator(".next h2")).toHaveText("One more workout with Leg Extension, and it can be opened");
+  });
+
+  test("quotes the lifter's own RPE in place of what the log can't say", async ({ page }) => {
+    const rated = (ago: number) => {
+      const w = workout(ago, "ext", "Leg Extension (Machine)", 10);
+      return { ...w, exercises: w.exercises.map((e) => ({ ...e, sets: e.sets.map((s) => ({ ...s, rpe: 7 })) })) };
+    };
+    await connect(page, { only: Array.from({ length: 12 }, (_, i) => rated(1 + 3 * i)) });
+    await expect(page.locator(".lead")).toContainText("By your own RPE, you had three reps left.");
+    await expect(page.locator(".lead")).not.toContainText("can't say");
+    await expect(page.locator(".next")).toContainText(
+      "You rated these sets RPE 7: three reps left, by your own count.",
+    );
   });
 
   test("changes nothing on the page when Hevy refuses a note", async ({ page }) => {

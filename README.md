@@ -10,8 +10,9 @@
 
 [Open it](https://rep-eleven.pages.dev) · [What the log can say](https://rep-eleven.pages.dev/method) · [How it works](#how-it-works) · [Run it](#run-it)
 
-If your muscles decided when a set ends, your log would be full of 9s, 11s and 13s. It probably isn't. In 69 workout logs that people have published on GitHub, 36,528 sets ended at 10
-and 5,159 at 11, and not one of those 69 people did more 11s than 10s. Most likely the plan ended those sets, and nobody found out what was left.
+If your muscles decided when a set ends, your log would be full of 9s, 11s and 13s. It probably isn't. In 69 workout logs that people have put on GitHub as public files, 36,528 sets ended at 10
+and 5,159 at 11, and not one of those logs has more 11s than 10s. Most likely the plan ended those sets, and nobody found out what was left. It can be a lot: when [160 trained men](https://pubmed.ncbi.nlm.nih.gov/29112055/) took their usual bench
+press for 10 to the limit, they averaged 16.
 
 Rep Eleven draws your own log as a row of weight stacks, one for each number of reps. If a set of yours has ever gone well past its usual stop by chance, it finds it and shows you: four workouts
 stopped at 10, and then you did 14 with the same weight. Then it picks the lift that has kept its stop the longest, and pins a note to it in Hevy: on your last set, don't stop at 10. After that
@@ -24,8 +25,8 @@ workout, the answer is on the page.
 | Criterion (Insight) | Where it is answered |
 |---|---|
 | Sound reasoning | [The method page](https://rep-eleven.pages.dev/method): easy sets pile up at round numbers, and sets at the limit spread out. The weight formula was checked on 675 pairs of all-out sets. The figures are in [`data/published.json`](data/published.json) |
-| Honest about what the data can say | A log shows when you stop, and only a set that goes past the stop shows what was left. The app looks for one that already happened ([`src/core/chance.ts`](src/core/chance.ts)), and proposes the next one ([`src/core/lifts.ts`](src/core/lifts.ts)) |
-| Leads to a decision | An open set today, and after it the weight that makes a 10 end at 10 ([`src/core/open.ts`](src/core/open.ts)) |
+| Honest about what the data can say | A log shows when you stop, and only a set that goes past the stop shows what was left. If you log RPE, the page quotes your own count, and the open set checks it. The app looks for one that already happened ([`src/core/chance.ts`](src/core/chance.ts)), and proposes the next one ([`src/core/lifts.ts`](src/core/lifts.ts)) |
+| Leads to a decision | An open set today, and after it the weight that makes a 10 end at 10 ([`src/core/open.ts`](src/core/open.ts)). A log without a lift to open gets its next step too |
 | Fit with Hevy | The note shows on the exercise in Hevy during the workout, and the answer is read from the workout you save |
 
 To try it with your own account, open [rep-eleven.pages.dev](https://rep-eleven.pages.dev) and press **Connect Hevy**. Your stacks appear at once and fill up as the older workouts arrive. The page
@@ -40,8 +41,8 @@ also opens on an example log, where one set has already been opened.
    ([`src/core/stacks.ts`](src/core/stacks.ts)).
 5. A set by chance is one that went two reps or more past a stop held for four workouts, within two weeks and with no less weight. 39 of the 69 published logs have one
    ([`src/core/chance.ts`](src/core/chance.ts)).
-6. The lift to open is the one that has gone the most workouts in a row without passing its stop, with at least half of its sets ending exactly there. It is on a machine, a cable or with
-   dumbbells, where you can let go at any rep.
+6. The lift to open is the one that has gone the most workouts in a row without passing its stop, with at least half of its sets ending exactly there. Without one, it is the lift that comes nearest, and the page says how sure it is. It is always one that
+   you can put down at any rep: on a machine, a cable or with dumbbells, a pull-up or a dip.
 7. The note goes to Hevy after you have read it and pressed Pin. The last set of your next workout with that lift is the answer, or an earlier one that went further with no less weight. A set that ends before the old stop counts as a hard day, and the note stays
    on. One press turns the answer into the new weight.
 
@@ -74,11 +75,11 @@ npm start              # http://localhost:8787
 
 | Kind | Tests | What they cover |
 |---|---|---|
-| Unit | 71 | The stacks, the habit against published sets, the set by chance, the lift to open, the note, the answer, the next weight, the words |
+| Unit | 78 | The stacks, the habit against published sets, the set by chance, the lift to open, the reps left by RPE, the note, the answer, the next weight, the words |
 | Integration | 23 | Sign-in, the encrypted session, the short list of Hevy calls the server passes on |
-| Browser | 30 | The built page at five sizes, the whole path from the note to the answer, a ten-year history, axe-core accessibility rules |
+| Browser | 32 | The built page at five sizes, the whole path from the note to the answer, a ten-year history, axe-core accessibility rules |
 
-`npm test` runs the first two in a new random order, with every line of `src/core` covered. `npm run test:e2e` runs the third.
+`npm test` runs the first two in a new random order, with 99% of the lines of `src/core` covered. `npm run test:e2e` runs the third.
 
 ## Layout
 

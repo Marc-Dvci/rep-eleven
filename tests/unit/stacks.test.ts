@@ -1,7 +1,19 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import published from "../../data/published.json";
-import { allSets, atLimit, count, habit, HABIT, height, lean, LONGEST, others, ownProof } from "../../src/core/stacks";
+import {
+  allSets,
+  atLimit,
+  count,
+  habit,
+  HABIT,
+  height,
+  lean,
+  LONGEST,
+  others,
+  ownProof,
+  saidLeft,
+} from "../../src/core/stacks";
 import { day, set, times } from "./make";
 
 describe("the stacks", () => {
@@ -83,5 +95,18 @@ describe("the lifter's own proof", () => {
   it("takes RPE 9.5 as the limit, and 9 as a rep in reserve", () => {
     expect([9, 9.5, 10].map((rpe) => atLimit(set(8, 40, { rpe })))).toEqual([false, true, true]);
     expect(atLimit(set(8))).toBe(false);
+  });
+});
+
+describe("the reps left by the lifter's own count", () => {
+  const rated = (n: number, rpe?: number, reps = 10) =>
+    Array.from({ length: n }, () => ({ type: "normal", kg: 40, reps, ...(rpe ? { rpe } : {}) }));
+  it("come from the middle RPE of the sets that ended at the stop", () => {
+    expect(saidLeft([...rated(4, 7), ...rated(5, 8), ...rated(2, 9), ...rated(9, 10, 6)], 10)).toBe(2);
+  });
+  it("are not quoted when few sets were rated", () => {
+    expect(saidLeft(rated(4, 8), 10)).toBeUndefined();
+    expect(saidLeft([...rated(6, 8), ...rated(30)], 10)).toBeUndefined();
+    expect(saidLeft(rated(50), 10)).toBeUndefined();
   });
 });

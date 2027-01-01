@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canOpen, settled, stops, toOpen } from "../../src/core/lifts";
+import { canOpen, firm, settled, soonest, stops, toOpen } from "../../src/core/lifts";
 import { DAY } from "../../src/core/log";
 import { day, NOW, set, times } from "./make";
 
@@ -87,11 +87,60 @@ describe("the lift to open", () => {
   it("skips a lift that has its open set already, and stops held for only a few workouts", () => {
     expect(toOpen(list, equipment, new Set(["curl"]))?.template).toBe("fly");
     expect(toOpen(list, equipment, new Set(["curl", "fly"]))).toBeUndefined();
+    expect(toOpen(stops(held(3, "row"), NOW), equipment, new Set())?.template).toBe("row");
     for (const reps of [3, 20, 30])
       expect(toOpen(stops(held(8, "other", reps), NOW), equipment, new Set())).toBeUndefined();
   });
   it("is never one whose sets end anywhere", () => {
     const tired = times(9, (i) => day(1 + i, [set(10), set(8), set(7)], "press", "Chest Press (Machine)"));
     expect(toOpen(stops(tired, NOW), equipment, new Set())).toBeUndefined();
+  });
+  it("is the nearest one when no stop is firm, never one that was just passed", () => {
+    const half = times(6, (i) => day(1 + i, [set(10), set(10), set(9), set(8)], "row", "Seated Row (Machine)"));
+    const short = times(3, (i) => day(1 + i, three(12), "fly", "Chest Fly (Machine)"));
+    const some = stops([...half, ...short], NOW);
+    expect(some.filter(firm)).toEqual([expect.objectContaining({ template: "row" })]);
+    expect(toOpen(stops(short, NOW), equipment, new Set())).toMatchObject({ template: "fly", held: 3 });
+    expect(
+      toOpen(stops([day(0, three(13), "fly", "Chest Fly (Machine)"), ...short], NOW), equipment, new Set()),
+    ).toBeUndefined();
+  });
+});
+
+describe("a log without a lift to open", () => {
+  const equipment = (t: string) => (t === "bar" ? "barbell" : "machine");
+  it("hears which lift is nearest to it", () => {
+    const log = [
+      day(3, three(10), "bar", "Bench Press (Barbell)"),
+      day(4, three(10), "fly", "Chest Fly (Machine)"),
+      day(9, three(10), "fly", "Chest Fly (Machine)"),
+      day(5, three(10), "row", "Seated Row (Machine)"),
+    ];
+    expect(soonest(log, equipment, NOW)).toEqual({ title: "Chest Fly (Machine)", missing: 1 });
+  });
+  it("comes back to the lift it did most after months away, and has none with barbells only", () => {
+    const old = times(8, (i) => day(150 + i, three(10), "row", "Seated Row (Machine)"));
+    expect(soonest(old, equipment, NOW)).toEqual({ title: "Seated Row (Machine)", missing: 3 });
+    expect(soonest([day(1, three(5), "bar", "Squat (Barbell)")], equipment, NOW)).toBeUndefined();
+  });
+  it("prefers the lift done more often when two are as near", () => {
+    const log = [
+      day(4, three(10), "fly", "Chest Fly (Machine)"),
+      day(5, three(10), "row", "Seated Row (Machine)"),
+      day(90, three(10), "row", "Seated Row (Machine)"),
+    ];
+    expect(soonest(log, equipment, NOW)).toEqual({ title: "Seated Row (Machine)", missing: 2 });
+  });
+  it("is offered the nearest stop with the most sets at it, when two have lasted as long", () => {
+    const some = [1, 2].flatMap((i) => [
+      day(i, [set(10), set(10), set(8)], "fly", "Chest Fly (Machine)"),
+      day(i, three(10), "row", "Seated Row (Machine)"),
+    ]);
+    const log = [
+      ...some,
+      day(3, [set(10), set(8), set(8)], "fly", "Chest Fly (Machine)"),
+      day(3, three(10), "row", "Seated Row (Machine)"),
+    ];
+    expect(toOpen(stops(log, NOW), equipment, new Set())).toMatchObject({ template: "row", held: 3 });
   });
 });

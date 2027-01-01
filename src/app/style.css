@@ -168,7 +168,11 @@ main {
   padding-top: var(--space-2);
 }
 .lead {
-  max-width: 58rem;
+  max-width: none;
+}
+.asks {
+  font-size: var(--text-small);
+  color: var(--muted);
 }
 
 /* The weight stacks */

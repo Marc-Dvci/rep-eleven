@@ -65,7 +65,7 @@ const list = (all: number[]): string =>
         .join(", ")} and ${all.at(-1)}s`;
 
 /** What the stack means, next to what all-out sets look like. */
-export function meaning(counts: Counts, habit: number | undefined): string {
+export function meaning(counts: Counts, habit: number | undefined, said?: number): string {
   if (habit === undefined && tooFew(counts))
     return `A habit shows once ${FEWEST} sets have ended at the same number. Until then, here is what you have.`;
   const leans = lean(counts);
@@ -82,8 +82,17 @@ export function meaning(counts: Counts, habit: number | undefined): string {
     ? `In ${LINK}, all-out sets show ${usual}. Yours show ${yours}.`
     : "When a set goes all out, it ends wherever the muscle gives out.";
   const too = others(counts, habit);
-  return `${compared} So your ${habit}s look planned${too.length > 0 ? `, and your ${list(too.slice(0, 3))} too` : ""}. The log can't say how many reps you had left.`;
+  return `${compared} So your ${habit}s look planned${too.length > 0 ? `, and your ${list(too.slice(0, 3))} too` : ""}. ${said === undefined ? "The log can't say how many reps you had left." : `By your own RPE, you had ${left(said)} left. An open set checks that.`}`;
 }
+
+const COUNT = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+/** Reps left by the lifter's own count: RPE 7.5 is two or three. */
+export const left = (n: number): string => {
+  const [low, high] = [Math.floor(n), Math.ceil(n)];
+  const rep = `${high === 1 ? "rep" : "reps"}`;
+  if (high === 0) return "no rep";
+  return low === high ? `${COUNT[low]} ${rep}` : low === 0 ? "a rep at most" : `${COUNT[low]} or ${COUNT[high]} ${rep}`;
+};
 
 /** How long a lift has kept its stop. */
 export const heldFor = (held: number): string => (held === 0 ? "just passed it" : workouts(held));

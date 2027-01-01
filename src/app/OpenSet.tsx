@@ -1,9 +1,9 @@
 import { useState } from "react";
 import type { Chance } from "../core/chance";
-import type { Stop } from "../core/lifts";
+import { firm, HELD, type Stop } from "../core/lifts";
 import { nextNote, openNote, trueWeight, type Answer, type Found, type Opened } from "../core/open";
 import { pin, rewrite, unpin } from "../hevy/client";
-import { day, plain, step, weight, workouts, type Unit } from "./words";
+import { day, left, plain, sets, step, weight, workouts, type Unit } from "./words";
 
 type State = { at: "idle" | "preview" | "saving" | "done" } | { at: "failed" };
 const FAILED = "Hevy didn't save it. Nothing has changed there.";
@@ -15,10 +15,25 @@ interface ProposalProps {
   onSaved: () => Promise<void>;
   /** Proposes another lift instead, when there is one. */
   onOther?: () => void;
+  /** Reps left in these sets, by the lifter's own RPE. */
+  said?: number;
+}
+
+/** Why this lift, and how sure the log is of its stop. */
+function why(stop: Stop, unit: Unit): string {
+  const climbed =
+    stop.to > stop.from * 1.01
+      ? `, while the weight went from ${weight(stop.from, unit)} to ${weight(stop.to, unit)}.`
+      : ".";
+  const past = `It hasn't gone past ${stop.reps} for ${workouts(stop.held)} in a row, since ${day(stop.since)}`;
+  if (firm(stop)) return past + climbed;
+  if (stop.held >= HELD) return `${past}. Of its last ${sets(stop.sets)}, ${stop.exact} ended exactly there.`;
+  const latest = stop.held === 1 ? "Its latest workout" : `Its latest ${workouts(stop.held)}`;
+  return `${latest} stopped at ${stop.reps}. That may be a plan or your limit, and one set tells them apart.`;
 }
 
 /** One lift whose last set should have no number to stop at, and the note that says so in Hevy. */
-export function Proposal({ stop, unit, connected, onSaved, onOther }: ProposalProps) {
+export function Proposal({ stop, unit, connected, onSaved, onOther, said }: ProposalProps) {
   const [state, setState] = useState<State>({ at: "idle" });
   const save = async () => {
     setState({ at: "saving" });
@@ -30,7 +45,6 @@ export function Proposal({ stop, unit, connected, onSaved, onOther }: ProposalPr
       setState({ at: "failed" });
     }
   };
-  const climbed = stop.to > stop.from * 1.01;
   return (
     <section className="next" aria-labelledby="next-title">
       <p className="when">Your next open set</p>
@@ -38,9 +52,9 @@ export function Proposal({ stop, unit, connected, onSaved, onOther }: ProposalPr
         Next time, don't stop at {stop.reps} on {plain(stop.title)}
       </h2>
       <p>
-        It hasn't gone past {stop.reps} for {workouts(stop.held)} in a row, since {day(stop.since)}
-        {climbed ? `, while the weight went from ${weight(stop.from, unit)} to ${weight(stop.to, unit)}.` : "."} Keep
-        going on your last set, just once, to see how many more you have.
+        {why(stop, unit)}{" "}
+        {said !== undefined && `You rated these sets RPE ${10 - said}: ${left(said)} left, by your own count. `}
+        Keep going on your last set, just once, to see how many {said === undefined ? "more you have" : "there are"}.
       </p>
       {state.at === "idle" && (
         <div className="actions">
@@ -59,6 +73,11 @@ export function Proposal({ stop, unit, connected, onSaved, onOther }: ProposalPr
             </button>
           )}
         </div>
+      )}
+      {!connected && (
+        <p className="asks">
+          Rep Eleven reads your workouts, and pins a note only when you press Pin. Your log stays in this browser.
+        </p>
       )}
       {(state.at === "preview" || state.at === "saving") && (
         <div className="preview">
@@ -81,6 +100,45 @@ export function Proposal({ stop, unit, connected, onSaved, onOther }: ProposalPr
           </button>
         </p>
       )}
+    </section>
+  );
+}
+
+interface NothingProps {
+  /** The barbell lift, or another one that shouldn't go on alone, that keeps a stop. */
+  held?: Stop;
+  /** The lift that could be opened after the fewest workouts. */
+  soon?: { title: string; missing: number };
+  /** There are lifts that could be opened, and their sets end at different numbers already. */
+  varies: boolean;
+}
+/** What to do next when no lift of the log can be opened today. */
+export function Nothing({ held, soon, varies }: NothingProps) {
+  if (varies)
+    return (
+      <section className="next" aria-labelledby="next-title">
+        <p className="when">Your next step</p>
+        <h2 id="next-title">No set to open: yours already end at different numbers</h2>
+        <p>
+          That is how sets look when the muscle ends them, so there is no habit to test. The next step is weight: when a
+          first set goes past its usual number, load a little more the next time.
+        </p>
+      </section>
+    );
+  return (
+    <section className="next" aria-labelledby="next-title">
+      <p className="when">Your next open set</p>
+      <h2 id="next-title">
+        {soon
+          ? `${soon.missing === 1 ? "One more workout" : `${soon.missing === 2 ? "Two" : "Three"} workouts`} with ${plain(soon.title)}, and it can be opened`
+          : "Put a machine or a cable lift in your next three workouts"}
+      </h2>
+      <p>
+        {held &&
+          `${plain(held.title)} keeps stopping at ${held.reps}, but that isn't a lift to take past its stop alone. `}
+        An open set needs a lift you can put down at any rep, done three times in eight weeks.
+        {!soon && " A curl or a raise with dumbbells works too."}
+      </p>
     </section>
   );
 }
@@ -174,12 +232,14 @@ interface AnsweredProps {
   equipment: string | undefined;
   connected: boolean;
   onSaved: () => Promise<void>;
+  /** Reps left at the old stop, by the lifter's own RPE. */
+  said?: number;
 }
 /** The reps that were left, and the weight that uses them. */
-export function Answered({ open, answer, title, unit, equipment, connected, onSaved }: AnsweredProps) {
+export function Answered({ open, answer, title, unit, equipment, connected, onSaved, said }: AnsweredProps) {
   const [state, setState] = useState<State>({ at: "idle" });
   const { reps } = open;
-  const left = answer.got - reps;
+  const more = answer.got - reps;
   const next = trueWeight(answer.kg, answer.got, reps, step(unit, equipment));
   const heavier = next > answer.kg * 1.001;
   const note = nextNote(reps, weight(next, unit), answer.got, weight(answer.kg, unit));
@@ -197,8 +257,9 @@ export function Answered({ open, answer, title, unit, equipment, connected, onSa
         {plain(title)}: you kept stopping at {reps}. You had {answer.got}.
       </h2>
       <p>
-        On {day(answer.start)}, your open set went {left} {left === 1 ? "rep" : "reps"} past the usual stop at{" "}
+        On {day(answer.start)}, your open set went {more} {more === 1 ? "rep" : "reps"} past the usual stop at{" "}
         {weight(answer.kg, unit)}.{" "}
+        {said !== undefined && Math.abs(said - more) >= 1 && `By your own RPE, you had counted on ${left(said)}. `}
         {heavier && (
           <>
             For a {reps} that really ends at {reps}, load <b>{weight(next, unit)}</b>.

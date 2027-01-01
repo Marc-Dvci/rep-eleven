@@ -106,14 +106,43 @@ export const canOpen = (title: string, equipment: string | undefined): boolean =
 /** Held for fewer workouts, a stop may only be this month's plan. */
 export const HELD = 4;
 
-/** The lift to open next: the longest-held stop among those that can be opened alone. */
-export const toOpen = (list: Stop[], equipment: (template: string) => string | undefined, busy: Set<string>) =>
-  list.find(
-    (s) =>
-      s.held >= HELD &&
-      s.reps >= 5 &&
-      s.reps < LONGEST &&
-      settled(s) &&
-      !busy.has(s.template) &&
-      canOpen(s.title, equipment(s.template)),
+/** A stop that has lasted, with most sets ending exactly there. */
+export const firm = (s: Stop): boolean => s.held >= HELD && settled(s);
+
+/**
+ * The lift to open next: the longest-held firm stop among those that can be opened alone. Without one, the lift that comes nearest: two sets in five
+ * end at the same number, and the latest workout didn't go past it. Below that, the later sets only get shorter as the lifter tires. An open set says what such a number is worth.
+ */
+export function toOpen(
+  list: Stop[],
+  equipment: (template: string) => string | undefined,
+  busy: Set<string>,
+): Stop | undefined {
+  const free = list.filter(
+    (s) => s.reps >= 5 && s.reps < LONGEST && !busy.has(s.template) && canOpen(s.title, equipment(s.template)),
   );
+  const best = free.find(firm);
+  // One open set at a time is enough when the next one would be a guess.
+  if (best || busy.size > 0) return best;
+  return free
+    .filter((s) => s.held > 0 && s.exact * 5 >= s.sets * 2)
+    .sort((a, b) => b.held - a.held || b.exact - a.exact)[0];
+}
+
+/** The lift that could be opened after the fewest workouts, for a log without a current one. */
+export function soonest(
+  sessions: Session[],
+  equipment: (template: string) => string | undefined,
+  now: number,
+): { title: string; missing: number } | undefined {
+  const [best] = [...daysByLift(sessions, now)]
+    .filter(([template, [latest]]) => latest && canOpen(latest.title, equipment(template)))
+    .map(([, days]) => ({
+      title: days[0]?.title ?? "",
+      missing: MIN_SESSIONS - days.filter((d) => d.start >= now - CURRENT_DAYS * DAY).length,
+      all: days.length,
+    }))
+    .filter((d) => d.missing > 0)
+    .sort((a, b) => a.missing - b.missing || b.all - a.all);
+  return best && { title: best.title, missing: best.missing };
+}

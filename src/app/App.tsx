@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
 import { byChance } from "../core/chance";
-import { stops, toOpen, type Stop } from "../core/lifts";
+import { canOpen, firm, soonest, stops, toOpen, type Stop } from "../core/lifts";
 import { answer, found, tries, waiting } from "../core/open";
-import { allSets, count, habit, LONGEST, ownProof } from "../core/stacks";
+import { allSets, count, habit, LONGEST, ownProof, saidLeft } from "../core/stacks";
 import { Lifts } from "./Lifts";
-import { Answered, ByChance, Pinned, Proposal, Waiting } from "./OpenSet";
+import { Answered, ByChance, Nothing, Pinned, Proposal, Waiting } from "./OpenSet";
 import { Stacks } from "./Stacks";
 import { useLog, type Log } from "./useLog";
 import { headline, LINK, meaning, sets } from "./words";
@@ -52,6 +52,7 @@ export function App() {
   const next = (from: Stop[], but = busy) => toOpen(from, (t) => equipment[t], but);
   const another =
     proposal && (next(list.slice(list.indexOf(proposal) + 1)) ?? next(list, new Set([...busy, proposal.template])));
+  const said = (template: string, reps: number) => saidLeft(allSets(sessions, template), reps);
   const reads = log.progress !== undefined;
   const empty = all.length === 0;
   const title = (template: string) => titles.get(template) ?? "This exercise";
@@ -70,13 +71,27 @@ export function App() {
         ) : (
           <>
             <div className="top">
-              {!log.mine && <p className="when">The log of an example lifter</p>}
+              {!log.mine && (
+                <p className="when">Where your Hevy sets stop, and what was left in them. This is an example lifter.</p>
+              )}
               <h1 aria-live="polite">
                 {reads && empty
                   ? `Reading your history, ${Math.round((log.progress ?? 0) * 100)}%`
                   : headline(counts, stop)}
               </h1>
-              {!empty && <p className="lead">{linked(meaning(counts, stop))}</p>}
+              {!empty && (
+                <p className="lead">
+                  {linked(meaning(counts, stop, stop && saidLeft(all, stop)))}
+                  {stop && stop >= 8 && stop <= 12 && (
+                    <>
+                      {" "}
+                      When 160 trained men took{" "}
+                      <a href="https://pubmed.ncbi.nlm.nih.gov/29112055/">their usual bench press for 10</a> to the
+                      limit, they averaged 16.
+                    </>
+                  )}
+                </p>
+              )}
             </div>
             {notice && !log.mine && <p role="alert">{notice}</p>}
             {empty && !reads && log.mine && !log.failed && (
@@ -135,6 +150,7 @@ export function App() {
                           equipment={equipment[o.open.template]}
                           connected={log.mine}
                           onSaved={readNotes}
+                          said={said(o.open.template, o.open.reps)}
                         />
                       ) : (
                         <Waiting
@@ -154,13 +170,15 @@ export function App() {
                         connected={log.mine}
                         onSaved={readNotes}
                         onOther={another && (() => setPicked(another.template))}
+                        said={said(proposal.template, proposal.reps)}
                       />
                     )}
-                    {!proposal && list.length > 0 && opened.length === 0 && (
-                      <p>
-                        None of your machine, cable or dumbbell lifts keeps ending at the same number today, so there is
-                        no set to open. One will show up here when it does.
-                      </p>
+                    {!proposal && opened.length === 0 && given.length === 0 && (
+                      <Nothing
+                        held={list.find(firm)}
+                        soon={soonest(sessions, (t) => equipment[t], now)}
+                        varies={list.some((s) => canOpen(s.title, equipment[s.template]))}
+                      />
                     )}
                   </div>
                 )}
@@ -189,6 +207,7 @@ export function App() {
       <footer>
         <a href="/method.html">What the log can say</a>
         <a href="/privacy.html">Privacy</a>
+        <a href="https://github.com/Marc-Dvci/rep-eleven">Source code</a>
         <span>An independent companion for Hevy.</span>
       </footer>
     </>

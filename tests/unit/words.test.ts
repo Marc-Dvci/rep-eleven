@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import published from "../../data/published.json";
-import { day, headline, heldFor, meaning, plain, range, step, weight } from "../../src/app/words";
+import { day, headline, heldFor, left, meaning, plain, range, step, weight } from "../../src/app/words";
 import { count } from "../../src/core/stacks";
 import { set, times } from "./make";
 
@@ -18,6 +18,11 @@ describe("the words on the page", () => {
   it("compare them with sets at the limit, as published logs show them", () => {
     expect(meaning(counts(380, 20), 10)).toContain("two 11s for every five 10s. Yours show one 11 for every 19.");
     expect(meaning(counts(380, 0), 10)).toContain("Yours show not one 11.");
+    expect(meaning(counts(380, 0), 10)).toContain("The log can't say how many reps you had left.");
+    expect(meaning(counts(380, 0), 10, 2.5)).toMatch(
+      /By your own RPE, you had two or three reps left\. An open set checks that\.$/,
+    );
+    expect([0, 0.5, 1, 3].map(left)).toEqual(["no rep", "a rep at most", "one rep", "three reps"]);
     expect(meaning(counts(25, 24), undefined)).toContain("wherever the muscle gives out");
     expect(meaning(counts(19, 4), undefined)).toContain("once 20 sets have ended at the same number");
     expect(meaning(counts(10, 9), 15)).toContain("your 15s look planned");

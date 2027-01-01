@@ -80,3 +80,13 @@ export function ownProof(sets: LoggedSet[], reps: number): OwnProof | undefined 
   const shows = limit.at + limit.next >= 5 && share(limit) < share(others);
   return limit.sets >= 30 && others.sets >= 30 && shows ? { limit, others } : undefined;
 }
+
+/** Rated sets that it takes to quote the lifter's own count. */
+const RATED = 5;
+/** Reps that the lifter thought were left in the sets that ended at a number, from the RPE they wrote down. Nothing when they rarely did. */
+export function saidLeft(sets: LoggedSet[], reps: number): number | undefined {
+  const there = sets.filter((s) => s.reps === reps && s.type !== "failure");
+  const rated = there.flatMap((s) => (s.rpe ? [s.rpe] : [])).sort((a, b) => a - b);
+  const middle = rated[rated.length >> 1];
+  return middle !== undefined && rated.length >= RATED && rated.length * 3 >= there.length ? 10 - middle : undefined;
+}

@@ -81,8 +81,8 @@ writeFileSync(
     "What the log can say",
     "Why reps pile up at round numbers, what that says about a set, and what only an open set can say.",
     `      <h1>Reps pile up where the plan ends, and scatter where the muscle does</h1>
-      <p>${d.logs} lifters have published their workout logs on GitHub, from Hevy and other trackers: ${n(d.sets)} working sets. In them, ${n(d.tens)} sets ended at 10 and
-      ${n(d.elevens)} at 11. Not one of the ${d.logs} people has more 11s than 10s.</p>
+      <p>People have put their own workout logs on GitHub as public files, exported from Hevy and other trackers. In ${d.logs} of them there are ${n(d.sets)} working sets. Nothing here comes from the accounts that connect to Rep Eleven. In those files, ${n(d.tens)} sets ended at 10 and
+      ${n(d.elevens)} at 11. Not one of the ${d.logs} logs has more 11s than 10s.</p>
       <p>A muscle doesn't count, so something else ended many of those sets: the plan, or a box ticked with last time's number still in it, which is what Hevy fills in. The log can't tell the two apart, and an open set can, because it has to be
       counted. Some of these lifters also wrote down how hard each set was, which makes it possible to check.</p>
       <figure>${figure()}</figure>
@@ -103,12 +103,13 @@ ${Object.entries(d.perNext)
       <p>Warm-ups are left out, marked or not: a set counts as work from 90% of the day's heaviest weight for that lift. A rep count is called a habit when at least 20 sets end there and it stands three
       times above the counts beside it, and half as high again as each of them. Published sets at the limit stay below that at every round number.</p>
       <p>A habit is a fact about when you stop. It doesn't say how many reps were left. I tried to compute that number from the log and tested it on lifters who had marked their hardest sets: repeating what they did in their last three workouts was 1.8 reps off on average, and the best formula was 2.1 off. So Rep Eleven never guesses it. It proposes one set with no number to stop at, and that set answers.</p>
+      <p>If you write down an RPE, the page quotes you: RPE 7 means that you counted on three more reps. The open set then checks your count, which is the useful part for anyone who trains by RPE.</p>
       <h2>When it has already happened</h2>
       <p>In ${d.pastByChance} of the ${d.logs} published logs, four workouts in a row ended at the same number, and within two weeks a set went at least two reps further with no less weight. That is fast for
       new strength, so most of those reps were probably there all along. Until your first open set has its answer, Rep Eleven looks for such a set in your log and shows you the one that went furthest.</p>
       <h2>Which lift to open</h2>
-      <p>The one that has gone the most workouts in a row without passing its stop: at least four, with half of the sets or more ending exactly there. It has to be on a machine, a cable (Hevy counts them as machines) or with dumbbells,
-      where a set can end at any rep. Squats, leg presses, deadlifts, lunges, Olympic lifts, and dumbbell presses on the bench or overhead are never proposed. A lift whose sets end anywhere has no stop, and the list says that it varies.</p>
+      <p>The one that has gone the most workouts in a row without passing its stop: at least four, with half of the sets or more ending exactly there. Without such a lift, it is the one that comes nearest, and the page says how sure it is. It has to be a lift you can put down at any rep: on a machine or a cable, with dumbbells,
+      or a pull-up or a dip, which Hevy counts as machines too. Squats, leg presses, deadlifts, lunges, Olympic lifts, and dumbbell presses on the bench or overhead are never proposed. A lift whose sets end anywhere has no stop, and the list says that it varies.</p>
       <h2>From the answer to a weight</h2>
       <p>Only a set that goes past the old stop is an answer. One that ends at it again may be the limit or the habit, so the note stays on.</p>
       <p>This is a formula too, but it starts from reps that were really done. Each rep is taken as worth a thirtieth of the weight (the Epley formula). 15 reps at 40 kg make 45 kg the weight for a set that ends at 10, once rounded down to a plate. The weight goes up by a fifth at most in one step.</p>
