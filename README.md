@@ -37,14 +37,14 @@ also opens on an example log, where one set has already been opened.
 1. The server signs you in with Hevy and passes your requests on. It stores nothing: the sign-in lives in an encrypted cookie in your browser.
 2. Your browser reads the workouts, newest first, and keeps them on your device. The next visit only asks Hevy for what changed.
 3. Warm-ups are left out, marked or not: a set counts as work from 90% of the day's heaviest weight for that lift ([`src/core/log.ts`](src/core/log.ts)).
-4. A rep count is a habit when at least 20 sets end there and it stands three times above its neighbours. Published sets taken to the limit stay below that at every round number
+4. A rep count is a habit when at least 20 sets and a tenth of the log end there, and it stands three times above its neighbours. Published sets taken to the limit stay below that at every round number
    ([`src/core/stacks.ts`](src/core/stacks.ts)).
 5. A set by chance is one that went two reps or more past a stop held for four workouts, within two weeks and with no less weight. 39 of the 69 published logs have one
    ([`src/core/chance.ts`](src/core/chance.ts)).
 6. The lift to open is the one that has gone the most workouts in a row without passing its stop, with at least half of its sets ending exactly there. Without one, it is the lift that comes nearest, and the page says how sure it is. It is always one that
-   you can put down at any rep: on a machine, a cable or with dumbbells, a pull-up or a dip.
+   you can put down at any rep: on a machine, a cable or with dumbbells, a pull-up or a dip, and never one whose sets you already mark as failure or RPE 9.5 and up.
 7. The note goes to Hevy after you have read it and pressed Pin. The last set of your next workout with that lift is the answer, or an earlier one that went further with no less weight. A set that ends before the old stop counts as a hard day, and the note stays
-   on. One press turns the answer into the new weight.
+   on. One press turns the answer into the new weight, or into less help on an assisted lift.
 
 | Hevy API | What it does here |
 |---|---|
@@ -75,9 +75,9 @@ npm start              # http://localhost:8787
 
 | Kind | Tests | What they cover |
 |---|---|---|
-| Unit | 78 | The stacks, the habit against published sets, the set by chance, the lift to open, the reps left by RPE, the note, the answer, the next weight, the words |
+| Unit | 87 | The stacks, the habit against published sets, the set by chance, the lift to open, the reps left by RPE, the note, the answer, the next weight, the words |
 | Integration | 23 | Sign-in, the encrypted session, the short list of Hevy calls the server passes on |
-| Browser | 32 | The built page at five sizes, the whole path from the note to the answer, a ten-year history, axe-core accessibility rules |
+| Browser | 35 | The built page at five sizes, the whole path from the note to the answer, a ten-year history, axe-core accessibility rules |
 
 `npm test` runs the first two in a new random order, with 99% of the lines of `src/core` covered. `npm run test:e2e` runs the third.
 

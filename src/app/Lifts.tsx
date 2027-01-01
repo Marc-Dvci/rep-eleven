@@ -1,8 +1,9 @@
 import type { Session } from "../core/log";
-import { canOpen, settled, type Stop } from "../core/lifts";
-import { allSets, count, habit, LONGEST } from "../core/stacks";
+import { canOpen, settled, worthOpening, type Stop } from "../core/lifts";
+import { assisted } from "../core/log";
+import { allSets, count, habit } from "../core/stacks";
 import { MiniStacks, Stacks } from "./Stacks";
-import { day, heldFor, range, sets, weight, type Unit } from "./words";
+import { day, heldFor, load, range, sets, weight, type Unit } from "./words";
 
 interface Props {
   stops: Stop[];
@@ -47,7 +48,7 @@ export function Lifts({ stops, sessions, equipment, unit, open, onOpen, proposed
               </span>
               <span className={fixed ? undefined : "varies"}>{fixed ? s.reps : "varies"}</span>
               <span>{fixed && heldFor(s.held)}</span>
-              <span>{s.to > 0 ? weight(s.to, unit) : "body weight"}</span>
+              <span>{load(s.to, unit, assisted(s.title))}</span>
               <MiniStacks counts={counts} />
               <svg className="arrow" viewBox="0 0 12 12" aria-hidden="true">
                 <path d="M2.5 4.5 6 8l3.5-3.5" />
@@ -63,21 +64,27 @@ export function Lifts({ stops, sessions, equipment, unit, open, onOpen, proposed
                       : `It went past ${s.reps} in ${s.held === 0 ? "the latest workout" : "the workout before the latest"}.`}
                     {s.from > 0 &&
                       s.to > s.from * 1.01 &&
+                      !assisted(s.title) &&
                       ` The weight went from ${weight(s.from, unit)} to ${weight(s.to, unit)}.`}
                   </p>
                 ) : (
                   <p>Its sets end anywhere {range(counts)}, so there is no stop to go past.</p>
                 )}
                 {fixed &&
-                  canOpen(s.title, equipment[s.template]) &&
-                  s.reps < LONGEST &&
+                  worthOpening(s, equipment[s.template]) &&
                   proposed !== s.template &&
                   !busy.has(s.template) && (
                     <button className="soft" onClick={() => onPropose(s.template)}>
                       Open a set on this one instead
                     </button>
                   )}
-                {fixed && !canOpen(s.title, equipment[s.template]) && (
+                {fixed && s.spent && (
+                  <p className="quiet">
+                    In most of its latest workouts you marked a set as failure or RPE 9.5 and up, so {s.reps} is your
+                    limit there.
+                  </p>
+                )}
+                {fixed && !s.spent && !canOpen(s.title, equipment[s.template]) && (
                   <p className="quiet">
                     Open sets are for lifts where you can let go at any rep: most machines, cables and light dumbbells.
                   </p>

@@ -5,6 +5,7 @@ import {
   answer,
   found,
   isOurs,
+  nextFor,
   nextNote,
   openNote,
   tries,
@@ -73,6 +74,38 @@ describe("the answer", () => {
   it("waits while that lift hasn't been done again", () => {
     expect(answer(open!, [day(6, [set(10)]), day(1, [set(12)], "press")])).toBeUndefined();
     expect(answer(open!, [])).toBeUndefined();
+  });
+});
+
+describe("what to do with the answer", () => {
+  it("is more weight, when a plate fits", () => {
+    expect(nextFor("Leg Extension (Machine)", 40, 15, 10, 2.5)).toEqual({ how: "load", kg: 45 });
+    expect(nextFor("Lateral Raise (Dumbbell)", 10, 12, 10, 2)).toEqual({ how: "stay", kg: 10 });
+  });
+  it("is less help on an assisted lift, and never more", () => {
+    const dip = "Chest Dip (Assisted)";
+    expect(nextFor(dip, 18.1, 17, 12, 2.5)).toEqual({ how: "help", kg: 15 });
+    expect(nextFor(dip, 20, 17, 12, 2.5)).toEqual({ how: "help", kg: 17.5 });
+    expect(nextFor(dip, 2.5, 17, 12, 2.5)).toEqual({ how: "help", kg: 0 });
+  });
+  it("is one plate more when the body is most of the load", () => {
+    expect(nextFor("Pull Up (Weighted)", 10, 10, 6, 2.5)).toEqual({ how: "load", kg: 12.5 });
+    expect(nextFor("Pull Up (Weighted)", 10, 7, 6, 2.5)).toEqual({ how: "stay", kg: 10 });
+    expect(nextFor("Seated Dip Machine", 10, 10, 6, 2.5)).toEqual({ how: "stay", kg: 10 });
+    expect(nextFor("Pull Up", 0, 14, 10, 2.5)).toEqual({ how: "harder", kg: 2.5 });
+  });
+  it("is nothing when the set didn't go past the stop", () => {
+    expect(nextFor("Leg Extension (Machine)", 40, 10, 10, 2.5)).toEqual({ how: "stay", kg: 40 });
+  });
+});
+
+describe("an assisted lift", () => {
+  const help = (reps: number, kg: number) => set(reps, kg);
+  it("counts the sets with the least help as work, and takes an answer with no more help", () => {
+    const [open] = waiting([note(openNote(10))]);
+    const dip = (ago: number, ...sets: ReturnType<typeof set>[]) => day(ago, sets, "ext", "Chest Dip (Assisted)");
+    expect(answer(open!, [dip(2, help(15, 40), help(10, 20), help(13, 20))])).toMatchObject({ got: 13, kg: 20 });
+    expect(answer(open!, [dip(2, help(12, 22), help(10, 20))]), "a set with more help").toBeUndefined();
   });
 });
 

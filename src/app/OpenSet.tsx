@@ -1,9 +1,10 @@
 import { useState } from "react";
 import type { Chance } from "../core/chance";
 import { firm, HELD, type Stop } from "../core/lifts";
-import { nextNote, openNote, trueWeight, type Answer, type Found, type Opened } from "../core/open";
+import { assisted } from "../core/log";
+import { nextFor, nextNote, openNote, type Answer, type Found, type Opened } from "../core/open";
 import { pin, rewrite, unpin } from "../hevy/client";
-import { day, left, plain, sets, step, weight, workouts, type Unit } from "./words";
+import { day, left, load, plain, sets, step, weight, workouts, type Unit } from "./words";
 
 type State = { at: "idle" | "preview" | "saving" | "done" } | { at: "failed" };
 const FAILED = "Hevy didn't save it. Nothing has changed there.";
@@ -21,10 +22,10 @@ interface ProposalProps {
 
 /** Why this lift, and how sure the log is of its stop. */
 function why(stop: Stop, unit: Unit): string {
-  const climbed =
-    stop.to > stop.from * 1.01
-      ? `, while the weight went from ${weight(stop.from, unit)} to ${weight(stop.to, unit)}.`
-      : ".";
+  const help = assisted(stop.title);
+  const climbed = (help ? stop.to < stop.from * 0.99 : stop.to > stop.from * 1.01)
+    ? `, while the ${help ? "help" : "weight"} went from ${weight(stop.from, unit)} to ${weight(stop.to, unit)}.`
+    : ".";
   const past = `It hasn't gone past ${stop.reps} for ${workouts(stop.held)} in a row, since ${day(stop.since)}`;
   if (firm(stop)) return past + climbed;
   if (stop.held >= HELD) return `${past}. Of its last ${sets(stop.sets)}, ${stop.exact} ended exactly there.`;
@@ -74,9 +75,17 @@ export function Proposal({ stop, unit, connected, onSaved, onOther, said }: Prop
           )}
         </div>
       )}
+      {connected && state.at === "idle" && (
+        <p className="asks">
+          The answer comes here after that workout. In the example log, a leg curl that always stopped at 10 reached 15,
+          so its 40&nbsp;kg became 45.
+        </p>
+      )}
       {!connected && (
         <p className="asks">
-          Rep Eleven reads your workouts, and pins a note only when you press Pin. Your log stays in this browser.
+          Rep Eleven reads your workouts, and pins a note only when you press Pin. Your log stays in this browser. Hevy
+          files notes under exercises, so its own screen asks for “Read your exercises and create custom ones”. Rep
+          Eleven creates none.
         </p>
       )}
       {(state.at === "preview" || state.at === "saving") && (
@@ -109,11 +118,25 @@ interface NothingProps {
   held?: Stop;
   /** The lift that could be opened after the fewest workouts. */
   soon?: { title: string; missing: number };
+  /** A lift that could be opened, if its sets didn't go to the limit already. */
+  spent?: Stop;
   /** There are lifts that could be opened, and their sets end at different numbers already. */
   varies: boolean;
 }
 /** What to do next when no lift of the log can be opened today. */
-export function Nothing({ held, soon, varies }: NothingProps) {
+export function Nothing({ held, soon, spent, varies }: NothingProps) {
+  if (spent)
+    return (
+      <section className="next" aria-labelledby="next-title">
+        <p className="when">Your next step</p>
+        <h2 id="next-title">No set to open: yours already go to the limit</h2>
+        <p>
+          In most of the latest workouts with {plain(spent.title)}, you marked a set as failure or RPE 9.5 and up. So{" "}
+          {spent.reps} is what you have at that weight, and not a habit. When a set goes past {spent.reps}, load a
+          little more the next time.
+        </p>
+      </section>
+    );
   if (varies)
     return (
       <section className="next" aria-labelledby="next-title">
@@ -240,9 +263,12 @@ export function Answered({ open, answer, title, unit, equipment, connected, onSa
   const [state, setState] = useState<State>({ at: "idle" });
   const { reps } = open;
   const more = answer.got - reps;
-  const next = trueWeight(answer.kg, answer.got, reps, step(unit, equipment));
-  const heavier = next > answer.kg * 1.001;
-  const note = nextNote(reps, weight(next, unit), answer.got, weight(answer.kg, unit));
+  const help = assisted(title);
+  const plate = step(unit, equipment, answer.kg);
+  const next = nextFor(title, answer.kg, answer.got, reps, plate);
+  const change = next.how !== "stay";
+  const what = next.how === "harder" ? "a harder version" : load(next.kg, unit, help);
+  const note = nextNote(reps, what, answer.got, load(answer.kg, unit, help));
   const run = (work: Promise<unknown>) => {
     setState({ at: "saving" });
     work.then(onSaved).then(
@@ -258,20 +284,37 @@ export function Answered({ open, answer, title, unit, equipment, connected, onSa
       </h2>
       <p>
         On {day(answer.start)}, your open set went {more} {more === 1 ? "rep" : "reps"} past the usual stop at{" "}
-        {weight(answer.kg, unit)}.{" "}
+        {load(answer.kg, unit, help)}.{" "}
         {said !== undefined && Math.abs(said - more) >= 1 && `By your own RPE, you had counted on ${left(said)}. `}
-        {heavier && (
+        {next.how === "load" && (
           <>
-            For a {reps} that really ends at {reps}, load <b>{weight(next, unit)}</b>.
+            For a {reps} that really ends at {reps}, load <b>{what}</b>.
           </>
         )}
+        {next.how === "help" && (
+          <>
+            For a {reps} that really ends at {reps}, take less help:{" "}
+            <b>{next.kg > 0 ? weight(next.kg, unit) : "none"}</b> next time, and a little less again while you still go
+            past {reps}.
+          </>
+        )}
+        {next.how === "harder" && (
+          <>
+            For a {reps} that really ends at {reps}, make it harder: hold <b>{weight(next.kg, unit)}</b>, or pick a
+            harder version.
+          </>
+        )}
+        {next.how === "stay" &&
+          (more === 1
+            ? `One rep is close to your limit, so ${weight(answer.kg, unit)} is the right weight for ${reps}.`
+            : `The next weight up would be too big a step for ${reps}. Stay at ${weight(answer.kg, unit)}, and make ${answer.got} your new number.`)}
       </p>
       {state.at === "failed" && <p role="alert">{FAILED}</p>}
       {connected && state.at !== "done" && (
         <div className="actions">
-          {heavier && (
+          {change && (
             <button className="main" disabled={state.at === "saving"} onClick={() => run(rewrite(open.note.id, note))}>
-              Pin {weight(next, unit)} in Hevy
+              Pin {what} in Hevy
             </button>
           )}
           <button className="soft" disabled={state.at === "saving"} onClick={() => run(unpin(open.note.id))}>

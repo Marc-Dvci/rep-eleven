@@ -1,15 +1,17 @@
-import { DAY, workingSets, type LoggedSet, type Session } from "./log";
-import { LONGEST } from "./stacks";
+import { assisted, DAY, workingSets, type LoggedSet, type Session } from "./log";
+import { atLimit, LONGEST } from "./stacks";
 
 /** One lift in one workout. */
 export interface Day {
   title: string;
   start: number;
-  /** The heaviest working weight, in kilograms. */
+  /** The heaviest working weight in kilograms, or the least help on an assisted lift. */
   kg: number;
   /** Reps of the longest working set. */
   most: number;
   work: LoggedSet[];
+  /** A set, lighter ones included, was marked as taken to the limit. */
+  allOut: boolean;
 }
 
 /** Every lift of a log, with its workouts, the latest first. */
@@ -23,9 +25,10 @@ export function daysByLift(sessions: Session[], now: number): Map<string, Day[]>
       const day: Day = {
         title: lift.title,
         start: s.start,
-        kg: Math.max(...work.map((w) => w.kg)),
+        kg: (assisted(lift.title) ? Math.min : Math.max)(...work.map((w) => w.kg)),
         most: Math.max(...work.map((w) => w.reps)),
         work,
+        allOut: lift.sets.some((x) => x.type !== "warmup" && atLimit(x)),
       };
       days.set(lift.template, [...(days.get(lift.template) ?? []), day]);
     }
@@ -49,6 +52,8 @@ export interface Stop {
   /** Working sets in the run, and those that ended exactly at the stop. */
   sets: number;
   exact: number;
+  /** Whether the lifter already takes these sets to the limit, by their own marks. */
+  spent: boolean;
 }
 
 /** A lift counts as current when it was done in the last eight weeks. */
@@ -65,6 +70,12 @@ const mostCommon = (list: number[]): number => {
 /** Whether a lift has a stop at all: at least half of its sets end exactly there. Sets that end anywhere have none. */
 export const settled = (s: Stop): boolean => s.exact > 0 && s.exact * 2 >= s.sets;
 
+/** Most workouts of a run have a set marked as failure or RPE 9.5 and up, or two of the latest three do. */
+function isSpent(run: Day[]): boolean {
+  const marked = (days: Day[]) => days.filter((d) => d.allOut).length;
+  return marked(run) * 2 >= run.length || marked(run.slice(0, 3)) >= 2;
+}
+
 /** The current lifts of a log: those with a stop first, the longest-held at the top. */
 export function stops(sessions: Session[], now: number): Stop[] {
   const out: Stop[] = [];
@@ -76,7 +87,8 @@ export function stops(sessions: Session[], now: number): Stop[] {
     const past = all.findIndex((d) => d.most > reps);
     const run = past < 0 ? all : all.slice(0, past);
     const first = run.at(-1);
-    const work = (run.length > 0 ? run : recent).flatMap((d) => d.work);
+    const days = run.length > 0 ? run : recent;
+    const work = days.flatMap((d) => d.work);
     out.push({
       template,
       title: latest.title,
@@ -87,6 +99,7 @@ export function stops(sessions: Session[], now: number): Stop[] {
       to: latest.kg,
       sets: work.length,
       exact: work.filter((w) => w.reps === reps).length,
+      spent: isSpent(days),
     });
   }
   return out.sort(
@@ -109,6 +122,10 @@ export const HELD = 4;
 /** A stop that has lasted, with most sets ending exactly there. */
 export const firm = (s: Stop): boolean => s.held >= HELD && settled(s);
 
+/** Whether an open set could say something about a lift: it can be done alone, and its sets don't go to the limit already. */
+export const worthOpening = (s: Stop, equipment: string | undefined): boolean =>
+  s.reps >= 5 && s.reps < LONGEST && !s.spent && canOpen(s.title, equipment);
+
 /**
  * The lift to open next: the longest-held firm stop among those that can be opened alone. Without one, the lift that comes nearest: two sets in five
  * end at the same number, and the latest workout didn't go past it. Below that, the later sets only get shorter as the lifter tires. An open set says what such a number is worth.
@@ -118,9 +135,7 @@ export function toOpen(
   equipment: (template: string) => string | undefined,
   busy: Set<string>,
 ): Stop | undefined {
-  const free = list.filter(
-    (s) => s.reps >= 5 && s.reps < LONGEST && !busy.has(s.template) && canOpen(s.title, equipment(s.template)),
-  );
+  const free = list.filter((s) => !busy.has(s.template) && worthOpening(s, equipment(s.template)));
   const best = free.find(firm);
   // One open set at a time is enough when the next one would be a guess.
   if (best || busy.size > 0) return best;

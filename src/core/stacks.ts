@@ -30,6 +30,8 @@ export const HABIT = 3;
 export const FEWEST = 20;
 /** Below five reps, the plan decides: nobody logs a six when the programme says five heavy ones. */
 const LOWEST = 5;
+/** A smaller part of the log than this says nothing about how somebody trains. */
+const SHARE = 0.1;
 
 /** A stack that stands out on both sides. The longest sets of a spread log have nothing after them, and that alone makes no habit. */
 const standsOut = (counts: Counts, n: number, fewest: number, over: number): boolean => {
@@ -38,9 +40,10 @@ const standsOut = (counts: Counts, n: number, fewest: number, over: number): boo
 };
 
 const tallest = (counts: Counts, fewest: number, over: number): number | undefined => {
+  const least = Math.max(fewest, SHARE * counts.reduce((a, b) => a + b, 0));
   let found: number | undefined;
   for (let n = LOWEST; n < LONGEST; n++)
-    if (standsOut(counts, n, fewest, over) && (counts[n] ?? 0) > (counts[found ?? 0] ?? 0)) found = n;
+    if (standsOut(counts, n, least, over) && (counts[n] ?? 0) > (counts[found ?? 0] ?? 0)) found = n;
   return found;
 };
 
@@ -76,8 +79,8 @@ export function ownProof(sets: LoggedSet[], reps: number): OwnProof | undefined 
   const limit = side(sets.filter(atLimit));
   const others = side(sets.filter((s) => !atLimit(s)));
   const share = ({ at, next }: OwnProof["limit"]) => at / (at + next);
-  // Shown only when it does show something: fewer of the all-out sets end at the habit, of those that reached it.
-  const shows = limit.at + limit.next >= 5 && share(limit) < share(others);
+  // Shown only when it does show something: fewer of the all-out sets end at the habit, of the twenty or more that reached it.
+  const shows = limit.at + limit.next >= FEWEST && share(limit) < share(others);
   return limit.sets >= 30 && others.sets >= 30 && shows ? { limit, others } : undefined;
 }
 

@@ -56,10 +56,17 @@ export function toSession(workout: HevyWorkout): Session {
   };
 }
 
+/** On an assisted lift, the logged weight is help: more of it makes the set easier. */
+export const assisted = (title: string): boolean => /assisted/i.test(title);
+
 /** Share of the day's heaviest weight from which a set counts as work. Lighter ones are warm-ups, marked or not. */
 const WORK = 0.9;
 export function workingSets(lift: Lift): LoggedSet[] {
   const sets = lift.sets.filter((s) => s.type !== "warmup");
+  if (assisted(lift.title)) {
+    const least = Math.min(...sets.map((s) => s.kg));
+    return sets.filter((s) => s.kg * WORK <= least);
+  }
   const top = Math.max(0, ...sets.map((s) => s.kg));
   return sets.filter((s) => s.kg >= WORK * top);
 }

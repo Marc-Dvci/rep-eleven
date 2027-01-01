@@ -153,6 +153,8 @@ test.describe("a connected account", () => {
     failAfter?: number;
     /** One answer is cut off on the way. */
     cut?: boolean;
+    /** Times that Hevy answers with its limit on requests. */
+    limited?: number;
     empty?: boolean;
     refuse?: boolean;
     notes?: Note[];
@@ -175,6 +177,7 @@ test.describe("a connected account", () => {
     );
     await page.route("**/auth/logout", (r) => ((connected = false), r.fulfill({ json: { connected } })));
     let cut = false;
+    let refused = 0;
     await page.route("**/api/hevy/**", (r) => {
       const url = new URL(r.request().url());
       const method = r.request().method();
@@ -201,6 +204,10 @@ test.describe("a connected account", () => {
       }
       if (url.pathname.endsWith("/workouts")) {
         if (over.empty) return r.fulfill({ json: { page: 1, page_count: 0, workouts: [] } });
+        if (n === 2 && refused < (over.limited ?? 0)) {
+          refused++;
+          return r.fulfill({ status: 429, json: {} });
+        }
         if (over.cut && n === 2 && !cut) {
           cut = true;
           return r.fulfill({ status: 200, contentType: "application/json", body: '{"page":2,"wor' });
@@ -229,6 +236,7 @@ test.describe("a connected account", () => {
             { id: "ext", title: "Leg Extension (Machine)", equipment: "machine" },
             { id: "bench", title: "Bench Press (Barbell)", equipment: "barbell" },
             { id: "row", title: "Seated Row (Machine)", equipment: "machine" },
+            { id: "dip", title: "Chest Dip (Assisted)", equipment: "machine" },
           ],
         },
       });
@@ -285,6 +293,40 @@ test.describe("a connected account", () => {
     await expect(page.locator(".plate.open")).toHaveCount(1);
     await expect(page.locator(".next")).toHaveCount(0);
     expect(notes[0]!.content).toBe("True set (Rep Eleven): 45 kg for 10. You did 16 at 40 kg.");
+  });
+
+  test("asks for less help, not more, after an assisted lift", async ({ page }) => {
+    const dip = (ago: number, reps: number) => workout(ago, "dip", "Chest Dip (Assisted)", reps, 20);
+    const only = [dip(1, 17), ...Array.from({ length: 8 }, (_, i) => dip(3 + 3 * i, 12))];
+    const waits = { ...OPEN(2), exercise_template_id: "dip", content: OPEN(2).content.replace("10", "12") };
+    const { notes } = await connect(page, { only, notes: [waits] });
+    await expect(page.locator(".answer")).toContainText("5 reps past the usual stop at 20\u00a0kg of help.");
+    await expect(page.locator(".answer")).toContainText("take less help: 17.5\u00a0kg");
+    await page.getByRole("button", { name: "Pin 17.5\u00a0kg of help in Hevy" }).click();
+    await expect(page.locator(".pinned")).toContainText("Hevy now shows 17.5 kg of help for 12.");
+    expect(notes[0]!.content).toBe("True set (Rep Eleven): 17.5 kg of help for 12. You did 17 at 20 kg of help.");
+  });
+
+  test("opens nothing for someone who already goes to failure", async ({ page }) => {
+    const failed = (ago: number) => {
+      const w = workout(ago, "ext", "Leg Extension (Machine)", 10);
+      const sets = w.exercises[0]!.sets.map((s, i) => (i === 2 ? { ...s, type: "failure" } : s));
+      return { ...w, exercises: [{ ...w.exercises[0]!, sets }] };
+    };
+    await connect(page, { only: Array.from({ length: 9 }, (_, i) => failed(1 + 3 * i)) });
+    await expect(page.locator(".next h2")).toHaveText("No set to open: yours already go to the limit");
+    await expect(page.getByRole("button", { name: "Open a set", exact: true })).toHaveCount(0);
+    await page.locator(".lift-row").click();
+    await expect(page.locator(".detail")).toContainText("so 10 is your limit there");
+    await expect(page.getByRole("button", { name: "Open a set on this one instead" })).toHaveCount(0);
+  });
+
+  test("waits for Hevy's limit on requests, and says so", async ({ page }) => {
+    await connect(page, { limited: 2 });
+    await expect(page.getByRole("status")).toContainText("The rest of your history follows by itself");
+    await expect(page.getByRole("status")).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(page.locator(".next")).toContainText("don't stop at 10 on Leg Extension");
   });
 
   test("shows a set that went past its stop by chance, on the first visit", async ({ page }) => {

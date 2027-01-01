@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import published from "../../data/published.json";
-import { day, headline, heldFor, left, meaning, plain, range, step, weight } from "../../src/app/words";
+import { day, headline, heldFor, left, load, meaning, plain, range, step, weight } from "../../src/app/words";
 import { count } from "../../src/core/stacks";
 import { set, times } from "./make";
 
@@ -27,6 +27,11 @@ describe("the words on the page", () => {
     expect(meaning(counts(19, 4), undefined)).toContain("once 20 sets have ended at the same number");
     expect(meaning(counts(10, 9), 15)).toContain("your 15s look planned");
   });
+  it("name a small stack for what it is", () => {
+    const hill = count([9, 10, 11, 15].flatMap((reps, i) => times([300, 320, 300, 40][i]!, () => set(reps))));
+    expect(headline(hill, undefined)).toBe("Your sets don't pile up at one number.");
+    expect(meaning(hill, undefined)).toContain("Only your 15s stand out, and they are a small part of your log.");
+  });
   it("speak of a lean when many sets end beside the tallest stack", () => {
     const leaning = count([8, 9, 10, 11, 12].flatMap((reps, i) => times([60, 90, 252, 80, 70][i]!, () => set(reps))));
     expect(headline(leaning, undefined)).toBe("Your sets lean towards 10, without stopping there.");
@@ -40,7 +45,7 @@ describe("the words on the page", () => {
   it("name the other towers too", () => {
     const three = count([10, 12, 15].flatMap((reps) => times(40, () => set(reps))));
     expect(meaning(three, 10)).toContain("So your 10s look planned, and your 12s and 15s too.");
-    expect(meaning(counts(380, 20), 10)).toContain("So your 10s look planned. The log");
+    expect(meaning(counts(380, 20), 10)).toContain("So your 10s look planned. Some may also be boxes ticked");
   });
   it("never say how many reps were left", () => {
     for (const habit of [10, 15])
@@ -56,7 +61,14 @@ describe("the words on the page", () => {
   it("give weights in the lifter's own unit, and the next one on the rack", () => {
     expect(weight(62.5, "kg")).toBe("62.5\u00a0kg");
     expect(weight(61.235, "lbs")).toBe("135\u00a0lb");
-    expect([step("kg", "machine"), step("kg", "dumbbell")]).toEqual([2.5, 1]);
+    expect(step("kg", "machine")).toBe(2.5);
+    expect([8, 20, 22.5, 24, 40].map((kg) => step("kg", "dumbbell", kg))).toEqual([1, 2, 2.5, 2, 2]);
+    expect([load(0, "kg"), load(20, "kg"), load(18, "kg", true), load(0, "kg", true)]).toEqual([
+      "body weight",
+      "20\u00a0kg",
+      "18\u00a0kg of help",
+      "no help",
+    ]);
     expect(weight(step("lbs", "dumbbell"), "lbs")).toBe("5\u00a0lb");
   });
   it("give a date its year once it is far away", () => {

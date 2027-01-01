@@ -52,6 +52,14 @@ describe("a habit", () => {
     expect(habit(log({ 9: 20, 10: 200, 11: 10, 12: 90 }))).toBe(10);
     expect(habit(log({ 7: 5, 8: 60, 9: 5, 12: 150, 13: 2 }))).toBe(12);
   });
+  it("holds at least a tenth of the log: a small stack on the side of a hill is none", () => {
+    const hill = { 6: 700, 7: 900, 8: 1300, 9: 1400, 10: 1800, 11: 1100, 12: 900, 13: 90, 14: 30, 15: 110, 16: 18 };
+    expect(habit(log(hill))).toBeUndefined();
+    expect(lean(log(hill))).toBeUndefined();
+    expect(others(log(hill), undefined)).toEqual([15]);
+    expect(habit(log({ 9: 5, 10: 100, 11: 5, 20: 800 }))).toBe(10);
+    expect(habit(log({ 9: 5, 10: 100, 11: 5, 20: 900 }))).toBeUndefined();
+  });
   it("isn't found in reps that scatter, in a handful of sets, or below five reps", () => {
     expect(habit(log({ 6: 40, 7: 45, 8: 50, 9: 40, 10: 42, 11: 30 }))).toBeUndefined();
     expect(habit(log({ 10: 19 }))).toBeUndefined();
@@ -81,6 +89,16 @@ describe("the lifter's own proof", () => {
     });
     expect(ownProof([...limit.slice(3), ...others], 10)).toBeUndefined();
     expect(ownProof([...limit, ...others.slice(11)], 10)).toBeUndefined();
+  });
+  it("needs twenty all-out sets that got that far, not five", () => {
+    const at = (ten: number, eleven: number) => [
+      ...times(ten, () => set(10, 40, { type: "failure" })),
+      ...times(eleven, () => set(11, 40, { type: "failure" })),
+      ...times(30, () => set(6, 40, { type: "failure" })),
+      ...times(700, () => set(10)),
+    ];
+    expect(ownProof(at(5, 1), 10)).toBeUndefined();
+    expect(ownProof(at(16, 4), 10)).toMatchObject({ limit: { at: 16, next: 4 } });
   });
   it("stays silent when the lifter's own sets don't show it", () => {
     const none = times(40, () => set(6, 40, { type: "failure" }));

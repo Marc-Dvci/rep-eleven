@@ -7,9 +7,15 @@ export function weight(kg: number, unit: Unit): string {
   // The space keeps the number and its unit on one line.
   return `${Number(n.toFixed(n % 1 > 0.04 && n % 1 < 0.96 ? 1 : 0))}\u00a0${unit === "kg" ? "kg" : "lb"}`;
 }
-/** The smallest jump on the rack, in kilograms: 5 lb, 2.5 kg, or 1 kg for dumbbells. */
-export const step = (unit: Unit, equipment: string | undefined): number =>
-  unit === "lbs" ? 5 * KG_PER_LB : equipment === "dumbbell" ? 1 : 2.5;
+/** The smallest jump on the rack, in kilograms: 5 lb or 2.5 kg. Dumbbells go by 1 kg up to ten, then by 2, or by 2.5 if the lifter's own do. */
+export function step(unit: Unit, equipment: string | undefined, kg = 0): number {
+  if (unit === "lbs") return 5 * KG_PER_LB;
+  if (equipment !== "dumbbell") return 2.5;
+  return kg < 10 ? 1 : kg % 2 !== 0 && kg % 2.5 === 0 ? 2.5 : 2;
+}
+/** A weight on the bar, or the body alone. */
+export const load = (kg: number, unit: Unit, help = false): string =>
+  kg <= 0 ? (help ? "no help" : "body weight") : `${weight(kg, unit)}${help ? " of help" : ""}`;
 
 /** A date as people say it, with its year once that isn't obvious. */
 export function day(ms: number, now = Date.now()): string {
@@ -71,7 +77,11 @@ export function meaning(counts: Counts, habit: number | undefined, said?: number
   const leans = lean(counts);
   if (leans !== undefined)
     return `${sets(counts[leans] ?? 0)} ended at ${leans}, and many others just before or after it. A habit would leave those places almost empty.`;
-  if (habit === undefined) return "All-out sets look like that: they end wherever the muscle gives out.";
+  if (habit === undefined) {
+    const small = others(counts, undefined).slice(0, 3);
+    const part = small.length > 0 ? ` Only your ${list(small)} stand out, and they are a small part of your log.` : "";
+    return `All-out sets look like that: they end wherever the muscle gives out.${part}`;
+  }
   if (habit === 5)
     return "Sets of five usually follow a programme, so they say little about you. The list below shows where each of your lifts stops.";
   const usual = AT_THE_LIMIT[habit];
@@ -82,7 +92,7 @@ export function meaning(counts: Counts, habit: number | undefined, said?: number
     ? `In ${LINK}, all-out sets show ${usual}. Yours show ${yours}.`
     : "When a set goes all out, it ends wherever the muscle gives out.";
   const too = others(counts, habit);
-  return `${compared} So your ${habit}s look planned${too.length > 0 ? `, and your ${list(too.slice(0, 3))} too` : ""}. ${said === undefined ? "The log can't say how many reps you had left." : `By your own RPE, you had ${left(said)} left. An open set checks that.`}`;
+  return `${compared} So your ${habit}s look planned${too.length > 0 ? `, and your ${list(too.slice(0, 3))} too` : ""}. Some may also be boxes ticked with last time's number in them, because Hevy fills it in. ${said === undefined ? "The log can't say how many reps you had left." : `By your own RPE, you had ${left(said)} left. An open set checks that.`}`;
 }
 
 const COUNT = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];

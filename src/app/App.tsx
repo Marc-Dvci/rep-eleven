@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { byChance } from "../core/chance";
-import { canOpen, firm, soonest, stops, toOpen, type Stop } from "../core/lifts";
+import { canOpen, firm, settled, soonest, stops, toOpen, type Stop } from "../core/lifts";
 import { answer, found, tries, waiting } from "../core/open";
 import { allSets, count, habit, LONGEST, ownProof, saidLeft } from "../core/stacks";
 import { Lifts } from "./Lifts";
@@ -99,6 +99,12 @@ export function App() {
                 Open the example log
               </button>
             )}
+            {log.slow && (
+              <p role="status">
+                Hevy lets a site read only so much at a time. The rest of your history follows by itself, within about
+                five minutes.
+              </p>
+            )}
             {log.failed && (
               <p role="alert">
                 Hevy stopped answering before the end of your history.{" "}
@@ -177,6 +183,7 @@ export function App() {
                       <Nothing
                         held={list.find(firm)}
                         soon={soonest(sessions, (t) => equipment[t], now)}
+                        spent={list.find((s) => s.spent && settled(s) && canOpen(s.title, equipment[s.template]))}
                         varies={list.some((s) => canOpen(s.title, equipment[s.template]))}
                       />
                     )}

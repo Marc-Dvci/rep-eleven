@@ -1,4 +1,4 @@
-import { DAY, type Session } from "./log";
+import { assisted, DAY, type Session } from "./log";
 import { daysByLift, HELD } from "./lifts";
 import { LONGEST } from "./stacks";
 
@@ -29,6 +29,7 @@ export function byChance(sessions: Session[], now: number): Chance | undefined {
   const all: Chance[] = [];
   for (const [template, days] of daysByLift(sessions, now))
     days.forEach((day, i) => {
+      if (assisted(day.title)) return;
       const before = days.slice(i + 1, i + 1 + HELD);
       const [last] = before;
       if (!last || before.length < HELD || day.start - last.start > BREAK) return;

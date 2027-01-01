@@ -1,4 +1,4 @@
-import { workingSets, type Session } from "./log";
+import { assisted, workingSets, type Session } from "./log";
 
 /** A note pinned to an exercise, as Hevy returns it. */
 export interface PinnedNote {
@@ -85,7 +85,9 @@ export function tries(open: Opened, sessions: Session[]): Answer[] {
       const work = s.lifts.filter((l) => l.template === open.template).flatMap(workingSets);
       const last = work.at(-1);
       if (!last) return [];
-      const [best] = work.filter((w) => w.kg >= last.kg).sort((a, b) => b.reps - a.reps || b.kg - a.kg);
+      const help = s.lifts.some((l) => l.template === open.template && assisted(l.title));
+      const asHard = work.filter((w) => (help ? w.kg <= last.kg : w.kg >= last.kg));
+      const [best] = asHard.sort((a, b) => b.reps - a.reps || (help ? a.kg - b.kg : b.kg - a.kg));
       return best ? [{ got: best.reps, kg: best.kg, start: s.start }] : [];
     });
 }
@@ -101,4 +103,22 @@ export function trueWeight(kg: number, got: number, reps: number, step: number):
   if (kg <= 0 || got <= reps) return kg;
   const worth = Math.min((kg * (1 + got / 30)) / (1 + reps / 30), kg * MOST);
   return Math.max(kg, Math.floor(worth / step + 1e-9) * step);
+}
+
+/** What to do with the answer: more weight, less help, a harder version of a lift without weight, or the same weight. */
+export interface Next {
+  how: "load" | "help" | "harder" | "stay";
+  kg: number;
+}
+/** Lifts where the body is most of the load, so that a formula on the added weight alone falls short. */
+const WITH_BODY = /\(weighted|weighted (pull|chin|dip|push)|(pull|chin|push|muscle)[ -]?ups?\b|\bdips?\b/i;
+export function nextFor(title: string, kg: number, got: number, reps: number, step: number): Next {
+  const plates = Math.floor(kg / step + 1e-9);
+  if (got <= reps) return { how: "stay", kg };
+  if (kg <= 0) return { how: "harder", kg: step };
+  if (assisted(title)) return { how: "help", kg: Math.max(0, plates - 1) * step };
+  const next = trueWeight(kg, got, reps, step);
+  if (next > kg * 1.001) return { how: "load", kg: next };
+  const body = WITH_BODY.test(title) && !/machine/i.test(title);
+  return body && got - reps > 1 ? { how: "load", kg: (plates + 1) * step } : { how: "stay", kg };
 }

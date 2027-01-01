@@ -19,6 +19,8 @@ export interface Log {
   /** Share of the history read so far, while it is being read. */
   progress?: number;
   failed?: boolean;
+  /** Hevy's limit on requests holds up the reading. */
+  slow?: boolean;
 }
 
 interface Saved {
@@ -103,7 +105,10 @@ export function useLog() {
     }
   }, []);
 
-  useEffect(() => void load(), [load]);
+  useEffect(() => {
+    hevy.whenSlow((slow) => setLog((l) => (!!l.slow === slow ? l : { ...l, slow })));
+    void load();
+  }, [load]);
 
   /** Back from the gym: the answer of an open set appears without reloading the page. */
   useEffect(() => {

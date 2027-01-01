@@ -23,6 +23,7 @@ describe("where a lift stops", () => {
         to: 45,
         sets: 18,
         exact: 18,
+        spent: false,
       },
     ]);
   });
@@ -90,6 +91,18 @@ describe("the lift to open", () => {
     expect(toOpen(stops(held(3, "row"), NOW), equipment, new Set())?.template).toBe("row");
     for (const reps of [3, 20, 30])
       expect(toOpen(stops(held(8, "other", reps), NOW), equipment, new Set())).toBeUndefined();
+  });
+  it("is never one whose sets go to failure already", () => {
+    const log = (marked: number, more: object, kg = 40) =>
+      times(8, (i) => day(1 + i, i < marked ? [set(10), set(10), set(10, kg, more)] : three(10)));
+    const open = (sessions: ReturnType<typeof log>) => toOpen(stops(sessions, NOW), equipment, new Set());
+    expect(open(log(0, {}))).toMatchObject({ reps: 10, spent: false });
+    expect(open(log(1, { type: "failure" }))).toMatchObject({ reps: 10 });
+    expect(open(log(8, { type: "failure" }))).toBeUndefined();
+    expect(open(log(8, { rpe: 10 }))).toBeUndefined();
+    expect(open(log(8, { rpe: 8 }))).toMatchObject({ reps: 10 });
+    expect(open(log(2, { type: "failure" })), "two of the latest three").toBeUndefined();
+    expect(open(log(8, { type: "failure" }, 30)), "on a lighter last set").toBeUndefined();
   });
   it("is never one whose sets end anywhere", () => {
     const tired = times(9, (i) => day(1 + i, [set(10), set(8), set(7)], "press", "Chest Press (Machine)"));

@@ -47,19 +47,34 @@ async function renew(): Promise<boolean> {
   });
 }
 
+/** Hevy counts requests over five minutes, for all the people who come through one server, so the limit can last that long. */
+const PATIENCE = 6 * 60_000;
+let onSlow: (slow: boolean) => void = () => undefined;
+/** Calls back when Hevy's limit holds up the reading, and when it goes on. */
+export const whenSlow = (tell: (slow: boolean) => void): void => void (onSlow = tell);
+
 /** A connection that drops, or an answer that is cut off on the way. */
 const lost = () => undefined;
 
 async function ask<T>(path: string, init?: RequestInit): Promise<T> {
+  let since = 0;
   for (let attempt = 0; ; attempt++) {
     // Only a reading may be asked again. A change could be made twice.
     const again = attempt < 4 && !init;
     const r = await fetch(`/api/hevy/${path}`, init).catch(lost);
     const body: unknown = r?.ok ? await r.json().catch(lost) : undefined;
-    if (r?.ok && (init || body !== undefined)) return body as T;
+    if (r?.ok && (init || body !== undefined)) {
+      if (since) onSlow(false);
+      return body as T;
+    }
     if (r?.status === 401 && attempt === 0 && (await renew())) continue;
-    // Hevy's limit counts over five minutes and says nothing about how long to wait.
-    if (!again || (r && !r.ok && r.status !== 429 && r.status < 500)) throw new HevyError(r?.status ?? 0);
+    if (r?.status === 429 && !init && Date.now() - (since ||= Date.now()) < PATIENCE) {
+      onSlow(true);
+      await wait(Math.min(20_000, 1500 * 2 ** attempt));
+      continue;
+    }
+    if (since) onSlow(false);
+    if (!again || (r && !r.ok && r.status < 500)) throw new HevyError(r?.status ?? 0);
     await wait((!r || r.ok ? 300 : 1500) * 2 ** attempt);
   }
 }
