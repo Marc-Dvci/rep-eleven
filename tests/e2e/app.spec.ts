@@ -17,11 +17,16 @@ test.describe("the example log", () => {
   for (const size of SIZES)
     test(`fits a ${size.name}`, async ({ page }) => {
       await page.setViewportSize(size);
+      await page.route("**/api/session", (r) => r.fulfill({ json: { connected: false, signIn: true } }));
       await page.goto("/");
       await expect(h1(page)).toHaveText(/^You stopped at 10 on 1,\d{3} sets\. You did 11 on \d+\.$/);
       await expect(page.locator(".stacks svg").first()).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
       expect((await page.locator("header").boundingBox())!.height).toBeLessThan(70);
+      await expect(page.getByRole("link", { name: "Connect Hevy", exact: true })).toBeVisible();
+      expect((await page.locator(".name").boundingBox())!.height, "the name stays on one line").toBeLessThan(40);
+      const button = (await page.getByRole("link", { name: "Connect Hevy", exact: true }).boundingBox())!;
+      expect(button.x + button.width, "the button keeps the margin of the page").toBeLessThanOrEqual(size.width - 15);
       const chart = (await page.locator(".stacks svg").first().boundingBox())!;
       expect(chart.y + chart.height, "the stacks are in the window").toBeLessThan(size.height);
       // The letters themselves: browsers disagree on whether an outline belongs to the box of a text.
@@ -365,9 +370,9 @@ test.describe("a connected account", () => {
     await connect(page, { more: Array.from({ length: 9 }, (_, i) => row(i)) });
     await expect(page.getByText("ana", { exact: true })).toBeVisible();
     await expect(page.locator(".next")).toContainText("don't stop at 10 on Leg Extension");
-    await page.getByRole("button", { name: "Another lift" }).click();
+    await page.getByRole("button", { name: "Suggest another lift" }).click();
     await expect(page.locator(".next")).toContainText("don't stop at 12 on Seated Row");
-    await page.getByRole("button", { name: "Another lift" }).click();
+    await page.getByRole("button", { name: "Suggest another lift" }).click();
     await expect(page.locator(".next")).toContainText("don't stop at 10 on Leg Extension");
   });
 

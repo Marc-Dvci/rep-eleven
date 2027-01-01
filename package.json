@@ -1,6 +1,6 @@
 {
   "name": "rep-eleven",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "Rep Eleven shows where your Hevy sets really stop, and opens one of them to find out what was left.",

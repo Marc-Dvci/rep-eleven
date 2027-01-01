@@ -33,6 +33,7 @@ export function Proposal({ stop, unit, connected, onSaved, onOther }: ProposalPr
   const climbed = stop.to > stop.from * 1.01;
   return (
     <section className="next" aria-labelledby="next-title">
+      <p className="when">Your next open set</p>
       <h2 id="next-title">
         Next time, don't stop at {stop.reps} on {plain(stop.title)}
       </h2>
@@ -49,12 +50,12 @@ export function Proposal({ stop, unit, connected, onSaved, onOther }: ProposalPr
             </button>
           ) : (
             <a className="main" href="/auth/login">
-              Connect Hevy to open yours
+              Connect Hevy to see yours
             </a>
           )}
           {onOther && (
             <button className="soft" onClick={onOther}>
-              Another lift
+              Suggest another lift
             </button>
           )}
         </div>
@@ -89,6 +90,7 @@ export function ByChance({ chance, unit }: { chance: Chance; unit: Unit }) {
   const { reps, got } = chance;
   return (
     <section className="answer" aria-labelledby="chance-title">
+      <p className="when">A set that went on by chance</p>
       <h2 id="chance-title">
         {plain(chance.title)}: four workouts stopped at {reps}. Then you did {got}.
       </h2>
@@ -188,6 +190,7 @@ export function Answered({ open, answer, title, unit, equipment, connected, onSa
   };
   return (
     <section className="answer" aria-labelledby={`answer-${open.note.id}`}>
+      <p className="when">Your last open set</p>
       <h2 id={`answer-${open.note.id}`}>
         {left > 0
           ? `${plain(title)}: you kept stopping at ${reps}. You had ${answer.got}.`

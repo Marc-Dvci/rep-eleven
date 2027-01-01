@@ -40,7 +40,7 @@ export function Stacks({ counts, habit, chosen, onChoose, opened = [], tall = tr
   const last = narrow ? Math.min(LONGEST, first + 10) : LONGEST;
   const columns = Array.from({ length: last - first + 1 }, (_, i) => first + i);
   const tallest = Math.max(1, ...columns.map((n) => counts[n] ?? 0));
-  const room = tall ? (narrow ? 230 : 262) : 150;
+  const room = tall ? (narrow ? 230 : innerHeight < 860 ? 214 : 262) : 150;
   const pitch = tall ? 9 : 7;
   const per = plateSize(tallest, Math.floor((room - 34) / pitch));
   const cell = width / columns.length;

@@ -105,10 +105,13 @@ export function App() {
                     ].map((reps) => ({ reps, label: "open set" }))}
                     note={(plate) =>
                       column === undefined
-                        ? `Every working set you logged, by its number of reps. Each plate stands for ${sets(plate)}. ${reads ? `Still reading, ${Math.round((log.progress ?? 0) * 100)}%.` : `${tried ? "The orange one is an open set, which went on past its usual stop. " : ""}Choose a stack to see which lifts built it.`}`
+                        ? `Every working set you logged, by its number of reps. Each plate stands for ${sets(plate)}. ${reads ? `Still reading, ${Math.round((log.progress ?? 0) * 100)}%.` : `${tried ? "The orange one is an open set, which went on past its usual stop. " : ""}`}`
                         : made(sessions, column, title)
                     }
                   />
+                  {column === undefined && !reads && (
+                    <p className="hint">Choose a stack to see which lifts built it.</p>
+                  )}
                 </figure>
                 {proof && stop && (
                   <p className="proof">
